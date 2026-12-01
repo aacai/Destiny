@@ -3,6 +3,7 @@ package zhiqiu.app.destiny
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import zhiqiu.app.destiny.oinkcompat.AlertDialog
@@ -227,7 +228,8 @@ fun App(
                         .fillMaxSize()
                         .background(colors.page)
                         .padding(top = TitleBarBandHeight)
-                        .safeDrawingPadding(),
+                        .safeDrawingPadding()
+                        .imePadding(),
                     navController = navController,
                     startDestination = Routes.List,
                 ) {

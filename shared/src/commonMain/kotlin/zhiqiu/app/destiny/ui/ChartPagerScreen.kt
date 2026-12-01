@@ -20,11 +20,13 @@ import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.IconButton
 import zhiqiu.app.destiny.oinkcompat.Text
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -81,6 +83,19 @@ fun ChartPagerScreen(
 ) {
     var tab by remember { mutableIntStateOf(if (profile.birthday.isBlank()) 3 else 0) }
     var sheetOpen by remember { mutableStateOf(false) }
+    val baziScrollState = rememberScrollState()
+    var fabVisible by remember { mutableStateOf(true) }
+    var lastBaziScroll by remember { mutableFloatStateOf(0f) }
+    LaunchedEffect(baziScrollState.value) {
+        val value = baziScrollState.value
+        if (value > lastBaziScroll + 2f && value > 60f) fabVisible = false
+        else if (value < lastBaziScroll - 2f) fabVisible = true
+        lastBaziScroll = value.toFloat()
+    }
+    LaunchedEffect(tab) {
+        fabVisible = true
+        lastBaziScroll = 0f
+    }
     var pickCategory by remember { mutableStateOf<String?>(null) }
     var iztroLoading by remember { mutableStateOf(false) }
     var ziweiAlgorithm by remember { mutableStateOf("default") }
@@ -246,7 +261,11 @@ fun ChartPagerScreen(
                 // 排盘结果由各模块自身的缓存/后台计算兜底，切回时几乎瞬时。
                 when (tab) {
                     0 -> if (hasBirth) {
-                        BaziSection(profile = profile, modifier = Modifier.fillMaxSize())
+                        BaziSection(
+                            profile = profile,
+                            modifier = Modifier.fillMaxSize(),
+                            scrollState = baziScrollState,
+                        )
                     } else {
                         MemoTabScreen(
                             profile = profile,
@@ -359,7 +378,7 @@ fun ChartPagerScreen(
                 }
             }
         }
-        if (tab in 0..2 && !sheetOpen && profile.birthday.isNotBlank()) {
+        if (tab in 0..2 && !sheetOpen && profile.birthday.isNotBlank() && fabVisible) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)

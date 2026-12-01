@@ -49,6 +49,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -655,6 +656,7 @@ private fun FieldBox(
                 value = value,
                 onValueChange = onValueChange,
                 singleLine = true,
+                cursorBrush = SolidColor(DestinyTheme.accent),
                 textStyle = TextStyle(fontSize = 15.sp, color = DestinyTheme.ink),
                 modifier = Modifier.weight(1f).padding(vertical = 12.dp),
                 decorationBox = { inner ->

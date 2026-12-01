@@ -41,6 +41,7 @@ object BookStore {
         BookMeta("qianliminggao", "千里命稿", "命理", 0xFF1ABC9C, 0xFF0E6251),
         BookMeta("zipingzhenquan", "子平真诠", "命理", 0xFF2C3E50, 0xFF1B2631),
         BookMeta("ditiunsui", "滴天髓", "命理", 0xFF9B59B6, 0xFF6C3483),
+        BookMeta("tianyuanwuxianjing", "天元巫咸经", "命理", 0xFF8E44AD, 0xFF512E5F),
         BookMeta("ditiunsuichanwei", "滴天髓阐微", "命理", 0xFFE67E22, 0xFF9C5405),
         BookMeta("guolaoxingzong", "果老星宗", "命理", 0xFF4A235A, 0xFF1B2631),
         BookMeta("luozhijing", "罗织经", "谋略", 0xFF566573, 0xFF2C3E50),
