@@ -16,6 +16,12 @@ plugins {
 extra["appVersion"] = "0.0.1"
 
 subprojects {
+    // AGP 当前版本与 Gradle 9 的 lint 工作项不兼容（Unexpected lint invalid arguments），
+    // 全量构建时跳过 lint 分析，代码编译与打包不受影响。
+    tasks.matching { it.name.startsWith("lint") }.configureEach {
+        enabled = false
+    }
+
     configurations.configureEach {
         resolutionStrategy.eachDependency {
             if (

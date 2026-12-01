@@ -23,6 +23,7 @@ kotlin {
     // compose multiplatform 支持 wasm，webApp 可用
     wasmJs {
         browser()
+        binaries.executable()
     }
 
     android {

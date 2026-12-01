@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import zhiqiu.app.destiny.bazi.original.toFlowChart
 import zhiqiu.app.destiny.bazi.original.toOriginalChart
 import zhiqiu.app.destiny.i18n.AppStrings
+import kotlin.concurrent.Volatile
 import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme

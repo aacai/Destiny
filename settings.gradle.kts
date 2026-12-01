@@ -38,10 +38,10 @@ project(":oink").projectDir = file("third_party/okui/oink")
 include(":oink-compat")
 
 include(":bazi-core")
-project(":bazi-core").projectDir = file("third_party/ComposeIztro/bazi/bazi-core")
+project(":bazi-core").projectDir = file("bazi/bazi-core")
 
 include(":bazi-ui")
-project(":bazi-ui").projectDir = file("third_party/ComposeIztro/bazi/bazi-ui")
+project(":bazi-ui").projectDir = file("bazi/bazi-ui")
 
 include(":qizheng-core")
 project(":qizheng-core").projectDir = file("qizheng/qizheng-core")

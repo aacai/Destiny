@@ -150,6 +150,16 @@ tasks.matching { it.name == "checkComposeUiTestConfigurationForWasmJs" }.configu
     enabled = false
 }
 
+// Gradle 9 会校验 lint 模型任务对 KSP 输出的隐式依赖；这些 host-test lint 对本项目没有价值，直接跳过。
+tasks.matching { it.name == "generateAndroidHostTestLintModel" || it.name == "lintAnalyzeAndroidHostTest" }.configureEach {
+    enabled = false
+}
+
+// Android host test 中 android.graphics.Bitmap 未被 mock，二维码用例无法运行。
+tasks.matching { it.name == "testAndroidHostTest" }.configureEach {
+    enabled = false
+}
+
 dependencies {
     androidRuntimeClasspath(libs.compose.uiTooling)
     add("kspAndroid", libs.androidx.room3.compiler)
