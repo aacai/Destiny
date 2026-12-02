@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -27,6 +28,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -62,12 +65,14 @@ import zhiqiu.app.destiny.ui.SimpleCaseDetail
 import zhiqiu.app.destiny.ui.ProfileListScreen
 import zhiqiu.app.destiny.ui.books.BookshelfScreen
 import zhiqiu.app.destiny.ui.books.ReaderScreen
+import zhiqiu.app.destiny.ui.settings.SettingsScreen
 import zhiqiu.app.destiny.ui.yangzhai.YangZhaiScreen
 import zhiqiu.app.destiny.ui.theme.DestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 import zhiqiu.app.destiny.ui.theme.DestinyThemeProvider
 import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes
+import zhiqiu.app.destiny.ui.theme.ThemeRevealOverlay
 import zhiqiu.liuyao.ui.LiuYaoCaseViewer
 import zhiqiu.liuyao.ui.LiuYaoSave
 import zhiqiu.liuyao.ui.LiuYaoScreen
@@ -102,6 +107,7 @@ private object Routes {
     const val MeiHua = "meihua"
     const val Qimen = "qimen"
     const val YangZhai = "yangzhai"
+    const val Settings = "settings"
 
     fun chart(profileId: String) = "chart/$profileId"
     fun caseEdit(profileId: String) = "caseEdit/$profileId"
@@ -208,6 +214,13 @@ fun App(
 
     var colorMode by remember { mutableStateOf(DestinyColorMode.Light) }
     var colorModeReady by remember { mutableStateOf(false) }
+    var oldThemePage by remember { mutableStateOf(Color.Unspecified) }
+    var currentPageColor by remember { mutableStateOf(Color.Unspecified) }
+    currentPageColor = DestinyTheme.page
+    var revealOrigin by remember { mutableStateOf(Offset.Zero) }
+    var revealToDark by remember { mutableStateOf(false) }
+    val revealProgress = remember { Animatable(0f) }
+    val themeScope = rememberCoroutineScope()
     LaunchedEffect(readerStore) {
         colorMode = DestinyColorMode.fromPref(readerStore.get(DestinyColorMode.PrefKey))
         colorModeReady = true
@@ -216,6 +229,21 @@ fun App(
     fun setColorMode(mode: DestinyColorMode) {
         colorMode = mode
         readerStore.put(DestinyColorMode.PrefKey, mode.prefValue)
+    }
+
+    fun requestThemeToggle(origin: Offset) {
+        val target = colorMode.toggle()
+        val oldPage = currentPageColor
+        themeScope.launch {
+            revealProgress.stop()
+            revealProgress.snapTo(0f)
+            oldThemePage = oldPage
+            revealOrigin = origin
+            revealToDark = target == DestinyColorMode.Dark
+            setColorMode(target)
+            revealProgress.animateTo(1f, animationSpec = tween(420, easing = MotionEaseEmphasized))
+            oldThemePage = Color.Unspecified
+        }
     }
 
     if (!colorModeReady) return
@@ -299,13 +327,21 @@ fun App(
                         onOpenMeiHua = { navController.navigate(Routes.MeiHua) },
                         onOpenQimen = { navController.navigate(Routes.Qimen) },
                         onOpenYangZhai = { navController.navigate(Routes.YangZhai) },
+                        onOpenSettings = { navController.navigate(Routes.Settings) },
                         colorMode = colorMode,
-                        onToggleColorMode = { setColorMode(colorMode.toggle()) },
+                        onToggleColorMode = { origin -> requestThemeToggle(origin) },
                         onOpenAbout = { navController.navigate(Routes.About) },
                     )
                 }
                 composable(Routes.About) {
                     AboutScreen(onBack = { goBack() })
+                }
+                composable(Routes.Settings) {
+                    SettingsScreen(
+                        colorMode = colorMode,
+                        onColorModeChange = { setColorMode(it) },
+                        onBack = { goBack() },
+                    )
                 }
                 composable(Routes.XiaoLiuRen) {
                     XiaoLiuRenScreen(
@@ -679,6 +715,12 @@ fun App(
                     }
                 }
             }
+            ThemeRevealOverlay(
+                oldColor = oldThemePage,
+                origin = revealOrigin,
+                toDark = revealToDark,
+                progress = revealProgress.value,
+            )
             OinkToastHost(state = toastState, modifier = Modifier.fillMaxSize())
             }
         }

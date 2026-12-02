@@ -55,6 +55,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import zhiqiu.app.destiny.db.ProfileImage
+import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.platform.AppBackHandler
 import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.profile.ProfileRepository
@@ -67,6 +68,7 @@ import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes
 import zhiqiu.iztro.IztroConfig
 import zhiqiu.iztro.ui.IztroColorMode
 import zhiqiu.iztro.ui.Iztrolabe
+import zhiqiu.iztro.ui.ReactUiStrings
 
 private val TAB_CATEGORY = listOf("bazi", "ziwei", "qizheng")
 private val TAB_LABEL = listOf("八字", "紫微", "七政")
@@ -105,6 +107,7 @@ fun ChartPagerScreen(
     val scope = rememberCoroutineScope()
     val theme = DestinyTheme
     val iztroMode = if (colorMode == DestinyColorMode.Dark) IztroColorMode.Dark else IztroColorMode.Light
+    val iztroLang = if (AppStrings.language == AppStrings.Language.ZH) "zh-CN" else "en-US"
     val iztroThemeConfig = LocalDestinyAppThemes.current.iztro
     val hasBirth = profile.birthday.isNotBlank()
     // 稳定回调，避免切 Tab 时隐藏的紫微页因 lambda 变化跟着重组
@@ -212,7 +215,7 @@ fun ChartPagerScreen(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "通行版",
+                                    ReactUiStrings.t(iztroLang, "algorithmDefault"),
                                     color = if (ziweiAlgorithm == "default") theme.accent else theme.ink,
                                     fontSize = 13.sp,
                                 )
@@ -222,7 +225,7 @@ fun ChartPagerScreen(
                         DropdownMenuItem(
                             text = {
                                 Text(
-                                    "中州派",
+                                    ReactUiStrings.t(iztroLang, "algorithmZhongzhou"),
                                     color = if (ziweiAlgorithm == "zhongzhou") theme.accent else theme.ink,
                                     fontSize = 13.sp,
                                 )
@@ -231,7 +234,11 @@ fun ChartPagerScreen(
                         )
                         if (ziweiAlgorithm != "default") {
                             HorizontalDivider(thickness = 0.5.dp, color = theme.line)
-                            listOf("heaven" to "天盘", "earth" to "地盘", "human" to "人盘")
+                            listOf(
+                                "heaven" to ReactUiStrings.t(iztroLang, "astroTypeHeaven"),
+                                "earth" to ReactUiStrings.t(iztroLang, "astroTypeEarth"),
+                                "human" to ReactUiStrings.t(iztroLang, "astroTypeHuman"),
+                            )
                                 .forEach { (value, label) ->
                                     DropdownMenuItem(
                                         text = {
@@ -282,6 +289,7 @@ fun ChartPagerScreen(
                                 birthdayType = profile.birthdayType,
                                 isLeapMonth = profile.isLeapMonth,
                                 fixLeap = profile.fixLeap,
+                                lang = iztroLang,
                                 name = profile.name,
                                 options = iztroOptions,
                                 astroType = ziweiAstroType,

@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -33,12 +32,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -47,14 +43,20 @@ import androidx.compose.ui.window.DialogProperties
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.FileText
-import compose.icons.feathericons.Grid
 import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Save
 import kotlinx.coroutines.launch
+import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.ui.IosBackButton
 import zhiqiu.app.destiny.ui.books.ReaderStore
+import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyChip
+import zhiqiu.app.destiny.ui.components.DestinyGhostButton
+import zhiqiu.app.destiny.ui.components.DestinyInputField
+import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
+import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 import zhiqiu.yangzhai.BAGUA_GRID
 import zhiqiu.yangzhai.HouseData
@@ -74,15 +76,11 @@ fun YangZhaiScreen(
     val repository = remember(readerStore) { YangZhaiRepository(readerStore) }
 
     Column(modifier = Modifier.fillMaxSize().background(theme.page)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IosBackButton(onClick = onBack)
-            Spacer(Modifier.weight(1f))
-            Text("阳宅", color = theme.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.weight(1f))
-        }
+        DestinyTopBar(
+            title = AppStrings.yangzhai,
+            subtitle = AppStrings.yangzhaiSubtitle,
+            navigationIcon = { IosBackButton(onClick = onBack) },
+        )
         YangZhaiContent(repository)
     }
 }
@@ -112,9 +110,8 @@ private fun YangZhaiContent(repository: YangZhaiRepository) {
     Column(
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
     ) {
-        HeroCard()
-        Spacer(Modifier.height(18.dp))
-        SectionHeading("九宫格", "点宫位安排成员或房间")
+        Spacer(Modifier.height(12.dp))
+        SectionHeading(AppStrings.baguaGrid, AppStrings.baguaGridHint)
         Spacer(Modifier.height(10.dp))
         BaguaGrid(layout) { selectedIndex = it }
 
@@ -125,17 +122,17 @@ private fun YangZhaiContent(repository: YangZhaiRepository) {
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 PrimaryButton(
-                    text = "查看解析",
+                    text = AppStrings.viewAnalysis,
                     modifier = Modifier.weight(1.2f),
                     icon = FeatherIcons.FileText,
                 ) { showAnalysis = true }
                 GhostButton(
-                    text = "存档",
+                    text = AppStrings.saveAs,
                     modifier = Modifier.weight(1f),
                     icon = FeatherIcons.Save,
                 ) { showSave = true }
                 GhostButton(
-                    text = "读档",
+                    text = AppStrings.loadHome,
                     modifier = Modifier.weight(1f),
                     icon = FeatherIcons.Download,
                 ) {
@@ -201,49 +198,6 @@ private fun applySelection(layout: LayoutMap, idx: Int, members: List<String>): 
         if (i == idx) list else list.filter { it !in unique }
     }
     return if (members.isEmpty()) cleaned - idx else cleaned + (idx to members)
-}
-
-@Composable
-private fun HeroCard() {
-    val theme = DestinyTheme
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .clip(RoundedCornerShape(20.dp))
-            .background(
-                Brush.linearGradient(
-                    listOf(
-                        theme.accent.copy(alpha = if (theme.isDark) 0.20f else 0.12f),
-                        theme.card,
-                    ),
-                ),
-            )
-            .border(1.dp, theme.line, RoundedCornerShape(20.dp))
-            .padding(18.dp),
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Box(
-                modifier = Modifier
-                    .size(52.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(theme.accent.copy(alpha = 0.16f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = FeatherIcons.Grid,
-                    contentDescription = null,
-                    modifier = Modifier.size(26.dp),
-                    tint = theme.accent,
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text("阳宅布局", color = theme.ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
-                Text("八宅风水 · 九宫格方位安排", color = theme.muted, fontSize = 12.sp)
-            }
-        }
-    }
 }
 
 @Composable
@@ -358,11 +312,11 @@ private fun MemberPickerDialog(
     var selected by remember { mutableStateOf(current.toSet()) }
     YangZhaiDialog(
         onDismiss = onDismiss,
-        title = "选择成员 / 房间",
-        subtitle = "可多选",
+        title = AppStrings.selectMember,
+        subtitle = AppStrings.multiSelect,
         actions = {
-            DialogButton("清空", primary = false) { selected = emptySet() }
-            DialogButton("确定", primary = true) { onConfirm(selected.toList()) }
+            DialogButton(AppStrings.clear, primary = false) { selected = emptySet() }
+            DialogButton(AppStrings.confirm, primary = true) { onConfirm(selected.toList()) }
         },
     ) {
         MEMBERS.chunked(3).forEach { row ->
@@ -394,14 +348,14 @@ private fun AnalysisDialog(
     val theme = DestinyTheme
     YangZhaiDialog(
         onDismiss = onDismiss,
-        title = "方位解析",
-        subtitle = "按当前布局逐宫查看",
+        title = AppStrings.analysis,
+        subtitle = AppStrings.analysisHint,
         actions = {
-            DialogButton("关闭", primary = true, onClick = onDismiss)
+            DialogButton(AppStrings.close, primary = true, onClick = onDismiss)
         },
     ) {
         if (layout.isEmpty()) {
-            Text("尚未放置任何成员或房间。", color = theme.muted, fontSize = 12.sp)
+            Text(AppStrings.emptyLayout, color = theme.muted, fontSize = 12.sp)
         } else {
             BAGUA_GRID.forEachIndexed { idx, pair ->
                 val key = pair.first
@@ -419,7 +373,7 @@ private fun AnalysisDialog(
                         fontWeight = FontWeight.Medium,
                     )
                     members.forEach { m ->
-                        val text = data?.interpretationFor(m, key) ?: "暂无解读"
+                        val text = data?.interpretationFor(m, key) ?: AppStrings.noInterpretation
                         Text(text, color = theme.muted, fontSize = 12.sp, lineHeight = 18.sp)
                     }
                 }
@@ -436,12 +390,12 @@ private fun SaveDialog(
     var name by remember { mutableStateOf("") }
     YangZhaiDialog(
         onDismiss = onDismiss,
-        title = "保存方案",
-        subtitle = "给当前布局起个名字",
+        title = AppStrings.saveAs,
+        subtitle = AppStrings.whoseHome,
         actions = {
-            DialogButton("取消", primary = false, onClick = onDismiss)
+            DialogButton(AppStrings.cancel, primary = false, onClick = onDismiss)
             DialogButton(
-                text = "保存",
+                text = AppStrings.save,
                 primary = true,
                 enabled = name.isNotBlank(),
             ) { onSave(name.trim()) }
@@ -450,7 +404,7 @@ private fun SaveDialog(
         InputField(
             value = name,
             onValueChange = { name = it },
-            placeholder = "输入方案名称",
+            placeholder = AppStrings.homePlaceholder,
         )
     }
 }
@@ -465,14 +419,14 @@ private fun ArchiveDialog(
     val theme = DestinyTheme
     YangZhaiDialog(
         onDismiss = onDismiss,
-        title = "读取方案",
-        subtitle = "选择已保存的布局",
+        title = AppStrings.openHome,
+        subtitle = AppStrings.savedHomes,
         actions = {
-            DialogButton("关闭", primary = true, onClick = onDismiss)
+            DialogButton(AppStrings.close, primary = true, onClick = onDismiss)
         },
     ) {
         if (archives.isEmpty()) {
-            Text("暂无存档。", color = theme.muted, fontSize = 12.sp)
+            Text(AppStrings.noSavedHome, color = theme.muted, fontSize = 12.sp)
         } else {
             archives.forEach { name ->
                 Row(
@@ -482,8 +436,8 @@ private fun ArchiveDialog(
                 ) {
                     Text(name, color = theme.ink, fontSize = 13.sp)
                     Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
-                        SmallAction("读取", theme.accent) { onLoad(name) }
-                        SmallAction("删除", theme.danger) { onDelete(name) }
+                        SmallAction(AppStrings.open, theme.accent) { onLoad(name) }
+                        SmallAction(AppStrings.delete, theme.danger) { onDelete(name) }
                     }
                 }
             }
@@ -562,26 +516,12 @@ private fun SelectChip(
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-) {
-    val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(if (selected) theme.accent.copy(alpha = 0.16f) else theme.panel)
-            .border(1.dp, if (selected) theme.accent.copy(alpha = 0.55f) else theme.line, shape)
-            .clickable(onClick = onClick)
-            .padding(vertical = 10.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = text,
-            color = if (selected) theme.accent else theme.ink,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-        )
-    }
-}
+) = DestinyChip(
+    text = text,
+    selected = selected,
+    modifier = modifier,
+    onClick = onClick,
+)
 
 @Composable
 private fun Pill(text: String) {
@@ -603,38 +543,13 @@ private fun PrimaryButton(
     enabled: Boolean = true,
     icon: ImageVector? = null,
     onClick: () -> Unit,
-) {
-    val theme = DestinyTheme
-    Box(
-        modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (enabled) theme.accent else theme.panel)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = if (enabled) Color.White else theme.muted,
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(
-                text = text,
-                color = if (enabled) Color.White else theme.muted,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.Medium,
-            )
-        }
-    }
-}
+) = DestinyPrimaryButton(
+    text = text,
+    modifier = modifier,
+    enabled = enabled,
+    icon = icon,
+    onClick = onClick,
+)
 
 @Composable
 private fun GhostButton(
@@ -642,35 +557,12 @@ private fun GhostButton(
     modifier: Modifier = Modifier,
     icon: ImageVector? = null,
     onClick: () -> Unit,
-) {
-    val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .border(1.dp, theme.line, shape)
-            .background(theme.panel)
-            .clickable(onClick = onClick)
-            .padding(vertical = 12.dp),
-        contentAlignment = Alignment.Center,
-    ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Center,
-        ) {
-            if (icon != null) {
-                Icon(
-                    imageVector = icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(15.dp),
-                    tint = theme.muted,
-                )
-                Spacer(Modifier.width(6.dp))
-            }
-            Text(text, color = theme.ink, fontSize = 13.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
+) = DestinyGhostButton(
+    text = text,
+    modifier = modifier,
+    icon = icon,
+    onClick = onClick,
+)
 
 @Composable
 private fun RowScope.DialogButton(
@@ -718,16 +610,11 @@ private fun CardBox(
     modifier: Modifier = Modifier,
     shape: Shape = RoundedCornerShape(18.dp),
     content: @Composable BoxScope.() -> Unit,
-) {
-    val theme = DestinyTheme
-    Box(
-        modifier
-            .clip(shape)
-            .background(theme.card)
-            .border(1.dp, theme.line, shape),
-        content = content,
-    )
-}
+) = DestinyCard(
+    modifier = modifier,
+    shape = shape,
+    content = content,
+)
 
 @Composable
 private fun InputField(
@@ -735,28 +622,12 @@ private fun InputField(
     onValueChange: (String) -> Unit,
     placeholder: String,
     modifier: Modifier = Modifier,
-) {
-    val theme = DestinyTheme
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(theme.panel)
-            .border(1.dp, theme.line, RoundedCornerShape(12.dp))
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-    ) {
-        if (value.isEmpty()) {
-            Text(placeholder, color = theme.muted, fontSize = 13.sp)
-        }
-        BasicTextField(
-            value = value,
-            onValueChange = onValueChange,
-            textStyle = TextStyle(color = theme.ink, fontSize = 13.sp),
-            cursorBrush = SolidColor(theme.accent),
-            modifier = Modifier.fillMaxWidth(),
-        )
-    }
-}
+) = DestinyInputField(
+    value = value,
+    onValueChange = onValueChange,
+    placeholder = placeholder,
+    modifier = modifier,
+)
 
 private fun directionLabel(key: String): String = key
 

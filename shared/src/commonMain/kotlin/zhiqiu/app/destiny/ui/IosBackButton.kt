@@ -14,13 +14,15 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.ChevronLeft
+import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
 @Composable
 fun IosBackButton(
     onClick: () -> Unit,
-    label: String = "返回",
+    label: String? = null,
 ) {
+    val backLabel = label ?: AppStrings.back
     TextButton(
         onClick = onClick,
         contentPadding = PaddingValues(horizontal = 4.dp, vertical = 4.dp),
@@ -33,7 +35,7 @@ fun IosBackButton(
                 tint = DestinyTheme.accent,
             )
             Text(
-                text = label,
+                text = backLabel,
                 color = DestinyTheme.accent,
                 fontSize = 16.sp,
                 fontWeight = FontWeight.Medium,

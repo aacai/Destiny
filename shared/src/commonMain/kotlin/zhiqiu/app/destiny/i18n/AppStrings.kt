@@ -6,6 +6,8 @@ import androidx.compose.runtime.mutableStateOf
 object AppStrings {
     enum class Language { ZH, EN }
 
+    const val LanguagePrefKey = "app.language"
+
     private val languageState = mutableStateOf(Language.ZH)
 
     var language: Language
@@ -38,6 +40,8 @@ object AppStrings {
         "chapter_short" to "第 %1 章",
         "contents" to "目录",
         "settings" to "设置",
+        "appearance" to "外观",
+        "appearance_hint" to "日间 / 夜间",
         "password" to "密码",
         "export_failed" to "导出失败",
         "import_success" to "导入成功",
@@ -69,6 +73,42 @@ object AppStrings {
         "ancient_texts" to "古籍原文",
         "life_case" to "命例",
         "divination" to "卜卦",
+        "sancai_tian" to "天",
+        "sancai_ren" to "人",
+        "sancai_di" to "地",
+        "settings_language" to "语言",
+        "settings_language_hint" to "应用与各模块的显示语言",
+        "language_zh" to "简体中文",
+        "language_en" to "English",
+        "case_bazi" to "八字",
+        "case_liuyao" to "六爻",
+        "case_xiaoliuren" to "小六壬",
+        "case_meihua" to "梅花",
+        "case_qimen" to "奇门",
+        "quick_tools" to "快捷入口",
+        "filter" to "筛选",
+        "type" to "类型",
+        "reset_filter" to "重置筛选",
+        "yangzhai" to "阳宅",
+        "yangzhai_subtitle" to "八宅风水 · 户型布局",
+        "bagua_grid" to "九宫格",
+        "bagua_grid_hint" to "点宫位安排成员或房间",
+        "view_analysis" to "查看解析",
+        "save_as" to "保存为",
+        "load_home" to "读档",
+        "select_member" to "选择成员 / 房间",
+        "multi_select" to "可多选",
+        "analysis" to "方位解析",
+        "analysis_hint" to "按当前布局逐宫查看",
+        "empty_layout" to "尚未放置任何成员或房间。",
+        "no_interpretation" to "暂无解读",
+        "whose_home" to "这是谁的家？",
+        "home_placeholder" to "例如：自己家 / 父母家",
+        "open_home" to "打开住宅",
+        "saved_homes" to "选择已保存的家",
+        "no_saved_home" to "暂无保存的家。",
+        "open" to "打开",
+        "empty_di" to "阳宅布局不涉及人物档案",
         "new_life_case" to "新建命例",
         "search_hint" to "搜索名字、日期、四柱…",
         "no_match" to "没有匹配的档案",
@@ -124,6 +164,8 @@ object AppStrings {
         "chapter_short" to "Ch. %1",
         "contents" to "Contents",
         "settings" to "Settings",
+        "appearance" to "Appearance",
+        "appearance_hint" to "Light / Dark",
         "password" to "Password",
         "export_failed" to "Export failed",
         "import_success" to "Import successful",
@@ -155,6 +197,42 @@ object AppStrings {
         "ancient_texts" to "Ancient Texts",
         "life_case" to "Natality",
         "divination" to "Divination",
+        "sancai_tian" to "Heaven",
+        "sancai_ren" to "Human",
+        "sancai_di" to "Earth",
+        "settings_language" to "Language",
+        "settings_language_hint" to "Display language for the app and modules",
+        "language_zh" to "简体中文",
+        "language_en" to "English",
+        "case_bazi" to "Bazi",
+        "case_liuyao" to "Liu Yao",
+        "case_xiaoliuren" to "Xiao Liu Ren",
+        "case_meihua" to "Mei Hua",
+        "case_qimen" to "Qi Men",
+        "quick_tools" to "Quick actions",
+        "filter" to "Filter",
+        "type" to "Type",
+        "reset_filter" to "Reset filters",
+        "yangzhai" to "Yang Zhai",
+        "yangzhai_subtitle" to "Eight Mansions · Home layout",
+        "bagua_grid" to "Nine Palaces",
+        "bagua_grid_hint" to "Tap a palace to assign people or rooms",
+        "view_analysis" to "Interpretation",
+        "save_as" to "Save as",
+        "load_home" to "Open",
+        "select_member" to "Select people / rooms",
+        "multi_select" to "Multiple selection",
+        "analysis" to "Direction analysis",
+        "analysis_hint" to "Review each palace in the current layout",
+        "empty_layout" to "No people or rooms placed yet.",
+        "no_interpretation" to "No interpretation",
+        "whose_home" to "Whose home is this?",
+        "home_placeholder" to "e.g. My home / Parents' home",
+        "open_home" to "Open home",
+        "saved_homes" to "Choose a saved home",
+        "no_saved_home" to "No saved homes.",
+        "open" to "Open",
+        "empty_di" to "Yang Zhai layouts are not tied to person archives",
         "new_life_case" to "New Natality",
         "search_hint" to "Search name, date, pillars…",
         "no_match" to "No matching archives",
@@ -193,6 +271,47 @@ object AppStrings {
     val saved: String @Composable get() = t("saved")
     val lifeCase: String @Composable get() = t("life_case")
     val divination: String @Composable get() = t("divination")
+    val sancaiTian: String @Composable get() = t("sancai_tian")
+    val sancaiRen: String @Composable get() = t("sancai_ren")
+    val sancaiDi: String @Composable get() = t("sancai_di")
+    val appearance: String @Composable get() = t("appearance")
+    val appearanceHint: String @Composable get() = t("appearance_hint")
+    val settingsLanguage: String @Composable get() = t("settings_language")
+    val settingsLanguageHint: String @Composable get() = t("settings_language_hint")
+    val languageZh: String @Composable get() = t("language_zh")
+    val languageEn: String @Composable get() = t("language_en")
+    val quickTools: String @Composable get() = t("quick_tools")
+    val filter: String @Composable get() = t("filter")
+    val type: String @Composable get() = t("type")
+    val resetFilter: String @Composable get() = t("reset_filter")
+    val yangzhai: String @Composable get() = t("yangzhai")
+    val yangzhaiSubtitle: String @Composable get() = t("yangzhai_subtitle")
+    val baguaGrid: String @Composable get() = t("bagua_grid")
+    val baguaGridHint: String @Composable get() = t("bagua_grid_hint")
+    val viewAnalysis: String @Composable get() = t("view_analysis")
+    val saveAs: String @Composable get() = t("save_as")
+    val loadHome: String @Composable get() = t("load_home")
+    val selectMember: String @Composable get() = t("select_member")
+    val multiSelect: String @Composable get() = t("multi_select")
+    val analysis: String @Composable get() = t("analysis")
+    val analysisHint: String @Composable get() = t("analysis_hint")
+    val emptyLayout: String @Composable get() = t("empty_layout")
+    val noInterpretation: String @Composable get() = t("no_interpretation")
+    val whoseHome: String @Composable get() = t("whose_home")
+    val homePlaceholder: String @Composable get() = t("home_placeholder")
+    val openHome: String @Composable get() = t("open_home")
+    val savedHomes: String @Composable get() = t("saved_homes")
+    val noSavedHome: String @Composable get() = t("no_saved_home")
+    val open: String @Composable get() = t("open")
+    val emptyDi: String @Composable get() = t("empty_di")
+    fun caseTypeLabel(type: String): String = when (type) {
+        "bazi" -> t("case_bazi")
+        "liuyao" -> t("case_liuyao")
+        "xiaoliuren" -> t("case_xiaoliuren")
+        "meihua" -> t("case_meihua")
+        "qimen" -> t("case_qimen")
+        else -> t("archive")
+    }
     val newLifeCase: String @Composable get() = t("new_life_case")
     val searchHint: String @Composable get() = t("search_hint")
     val noMatch: String @Composable get() = t("no_match")
