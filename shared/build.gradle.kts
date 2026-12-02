@@ -114,6 +114,7 @@ kotlin {
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.composeIcons.feather)
             implementation(libs.filekit.dialogs.compose)
+            implementation(project(":yangzhai-core"))
         }
         commonTest.dependencies {
             implementation(libs.kotlin.test)

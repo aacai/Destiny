@@ -147,6 +147,7 @@ fun ProfileListScreen(
     onOpenXiaoLiuRen: () -> Unit = {},
     onOpenMeiHua: () -> Unit = {},
     onOpenQimen: () -> Unit = {},
+    onOpenYangZhai: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     colorMode: DestinyColorMode = DestinyColorMode.Light,
     onToggleColorMode: () -> Unit = {},
@@ -288,6 +289,7 @@ fun ProfileListScreen(
                 onOpenXiaoLiuRen = onOpenXiaoLiuRen,
                 onOpenMeiHua = onOpenMeiHua,
                 onOpenQimen = onOpenQimen,
+                onOpenYangZhai = onOpenYangZhai,
                 onOpenBooks = onOpenBooks,
             )
             Spacer(modifier = Modifier.height(12.dp))
@@ -606,6 +608,7 @@ private fun ToolStrip(
     onOpenXiaoLiuRen: () -> Unit,
     onOpenMeiHua: () -> Unit,
     onOpenQimen: () -> Unit,
+    onOpenYangZhai: () -> Unit,
     onOpenBooks: () -> Unit,
 ) {
     Row(
@@ -630,6 +633,7 @@ private fun ToolStrip(
             ToolCard(FeatherIcons.Compass, "小六壬", "掌诀起课", onOpenXiaoLiuRen)
             ToolCard(FeatherIcons.Aperture, "梅花", "易数起卦", onOpenMeiHua)
             ToolCard(FeatherIcons.Grid, "奇门", "时家排盘", onOpenQimen)
+            ToolCard(FeatherIcons.Star, "阳宅", "户型布局", onOpenYangZhai)
         }
     }
 }

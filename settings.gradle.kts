@@ -76,6 +76,9 @@ project(":qimen-ui").projectDir = file("qimen/qimen-ui")
 include(":crypto-core")
 project(":crypto-core").projectDir = file("crypto/crypto-core")
 
+include(":yangzhai-core")
+project(":yangzhai-core").projectDir = file("yangzhai/yangzhai-core")
+
 include(":iztro-core")
 project(":iztro-core").projectDir = file("third_party/ComposeIztro/iztro-core")
 

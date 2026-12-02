@@ -6,6 +6,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import zhiqiu.app.destiny.oinkcompat.AlertDialog
 import zhiqiu.app.destiny.oinkcompat.MaterialThemeHost
 import zhiqiu.app.destiny.oinkcompat.Text
@@ -56,6 +62,7 @@ import zhiqiu.app.destiny.ui.SimpleCaseDetail
 import zhiqiu.app.destiny.ui.ProfileListScreen
 import zhiqiu.app.destiny.ui.books.BookshelfScreen
 import zhiqiu.app.destiny.ui.books.ReaderScreen
+import zhiqiu.app.destiny.ui.yangzhai.YangZhaiScreen
 import zhiqiu.app.destiny.ui.theme.DestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
@@ -73,6 +80,13 @@ import zhiqiu.xiaoliuren.ui.XiaoLiuRenCaseViewer
 import zhiqiu.xiaoliuren.ui.XiaoLiuRenSave
 import zhiqiu.xiaoliuren.ui.XiaoLiuRenScreen
 
+private const val MotionDurationShort = 150
+private const val MotionDurationMedium = 250
+private val MotionEaseEmphasized = CubicBezierEasing(0.2f, 0f, 0f, 1f)
+private val MotionEaseStandard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
+private val MotionEaseAccelerate = CubicBezierEasing(0.4f, 0f, 1f, 1f)
+private val MotionEaseDecelerate = CubicBezierEasing(0f, 0f, 0.2f, 1f)
+
 private object Routes {
     const val List = "list"
     const val Add = "add"
@@ -87,6 +101,7 @@ private object Routes {
     const val XiaoLiuRen = "xiaoliuren"
     const val MeiHua = "meihua"
     const val Qimen = "qimen"
+    const val YangZhai = "yangzhai"
 
     fun chart(profileId: String) = "chart/$profileId"
     fun caseEdit(profileId: String) = "caseEdit/$profileId"
@@ -232,6 +247,38 @@ fun App(
                         .imePadding(),
                     navController = navController,
                     startDestination = Routes.List,
+                    enterTransition = {
+                        fadeIn(
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseStandard),
+                        ) + slideInHorizontally(
+                            initialOffsetX = { it / 8 },
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseEmphasized),
+                        )
+                    },
+                    exitTransition = {
+                        fadeOut(
+                            animationSpec = tween(MotionDurationShort, easing = MotionEaseAccelerate),
+                        ) + slideOutHorizontally(
+                            targetOffsetX = { -it / 12 },
+                            animationSpec = tween(MotionDurationShort, easing = MotionEaseAccelerate),
+                        )
+                    },
+                    popEnterTransition = {
+                        fadeIn(
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseDecelerate),
+                        ) + slideInHorizontally(
+                            initialOffsetX = { -it / 12 },
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseEmphasized),
+                        )
+                    },
+                    popExitTransition = {
+                        fadeOut(
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseAccelerate),
+                        ) + slideOutHorizontally(
+                            targetOffsetX = { it / 6 },
+                            animationSpec = tween(MotionDurationMedium, easing = MotionEaseEmphasized),
+                        )
+                    },
                 ) {
                 composable(Routes.List) {
                     ProfileListScreen(
@@ -251,6 +298,7 @@ fun App(
                         onOpenXiaoLiuRen = { navController.navigate(Routes.XiaoLiuRen) },
                         onOpenMeiHua = { navController.navigate(Routes.MeiHua) },
                         onOpenQimen = { navController.navigate(Routes.Qimen) },
+                        onOpenYangZhai = { navController.navigate(Routes.YangZhai) },
                         colorMode = colorMode,
                         onToggleColorMode = { setColorMode(colorMode.toggle()) },
                         onOpenAbout = { navController.navigate(Routes.About) },
@@ -358,6 +406,12 @@ fun App(
                                 openSavedCase(saved)
                             }
                         },
+                    )
+                }
+                composable(Routes.YangZhai) {
+                    YangZhaiScreen(
+                        readerStore = readerStore,
+                        onBack = { goBack() },
                     )
                 }
                 composable(Routes.Liuyao) {

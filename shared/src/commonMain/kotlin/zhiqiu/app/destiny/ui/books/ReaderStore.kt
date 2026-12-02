@@ -19,4 +19,8 @@ class ReaderStore(private val dao: ReaderPrefDao) {
     fun put(key: String, value: String) {
         scope.launch { dao.upsert(ReaderPrefEntity(key, value)) }
     }
+
+    suspend fun putAndWait(key: String, value: String) = withContext(Dispatchers.Default) {
+        dao.upsert(ReaderPrefEntity(key, value))
+    }
 }
