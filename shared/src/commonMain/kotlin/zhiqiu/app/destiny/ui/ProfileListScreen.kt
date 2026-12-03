@@ -673,14 +673,16 @@ private fun QuickTools(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         when (group) {
-            SanCai.TIAN -> QuickTool(
-                FeatherIcons.Grid,
-                AppStrings.caseTypeLabel(CaseType.QIMEN),
-                onClick = onOpenQimen,
-            )
+            SanCai.TIAN -> {
+                QuickTool(FeatherIcons.Plus, AppStrings.newLifeCase, primary = true, onClick = onAdd)
+                QuickTool(
+                    FeatherIcons.Grid,
+                    AppStrings.caseTypeLabel(CaseType.QIMEN),
+                    onClick = onOpenQimen,
+                )
+            }
 
             SanCai.REN -> {
-                QuickTool(FeatherIcons.Plus, AppStrings.newLifeCase, primary = true, onClick = onAdd)
                 QuickTool(
                     FeatherIcons.Hexagon,
                     AppStrings.caseTypeLabel(CaseType.LIUYAO),

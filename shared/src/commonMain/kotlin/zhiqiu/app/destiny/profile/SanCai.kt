@@ -13,8 +13,9 @@ object SanCai {
     val ALL = listOf(TIAN, REN, DI)
 
     fun of(caseType: String): String = when (caseType) {
-        CaseType.QIMEN -> TIAN
         CaseType.BAZI,
+        CaseType.QIMEN -> TIAN
+
         CaseType.LIUYAO,
         CaseType.XIAOLIUREN,
         CaseType.MEIHUA -> REN
@@ -23,8 +24,8 @@ object SanCai {
     }
 
     fun typesOf(group: String): List<String> = when (group) {
-        TIAN -> listOf(CaseType.QIMEN)
-        REN -> listOf(CaseType.BAZI, CaseType.LIUYAO, CaseType.XIAOLIUREN, CaseType.MEIHUA)
+        TIAN -> listOf(CaseType.BAZI, CaseType.QIMEN)
+        REN -> listOf(CaseType.LIUYAO, CaseType.XIAOLIUREN, CaseType.MEIHUA)
         else -> emptyList()
     }
 }

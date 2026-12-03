@@ -16,8 +16,8 @@ fun BaziChartHeader(
     modifier: Modifier = Modifier,
 ) {
     Column(modifier) {
-        Text(text = solarLabel, color = WuXingColors.Muted, fontSize = 11.sp, lineHeight = 13.sp)
-        Spacer(modifier = Modifier.height(1.dp))
-        Text(text = termLabel, color = WuXingColors.Muted, fontSize = 10.sp, lineHeight = 12.sp)
+        Text(text = solarLabel, color = WuXingColors.Muted, fontSize = 13.sp, lineHeight = 15.sp)
+        Spacer(modifier = Modifier.height(2.dp))
+        Text(text = termLabel, color = WuXingColors.Muted, fontSize = 12.sp, lineHeight = 14.sp)
     }
 }

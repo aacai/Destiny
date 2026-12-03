@@ -98,7 +98,7 @@ fun OriginalBody(
                     Text(
                         p.title,
                         color = WuXingColors.Muted,
-                        fontSize = 13.sp,
+                        fontSize = 14.sp,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -125,9 +125,9 @@ fun OriginalBody(
                     Text(
                         p.stem,
                         color = WuXingColors.ofStem(p.stem),
-                        fontSize = 34.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 36.sp,
+                        lineHeight = 30.sp,
                     )
                 }
             }
@@ -137,9 +137,9 @@ fun OriginalBody(
                     Text(
                         p.branch,
                         color = WuXingColors.ofBranch(p.branch),
-                        fontSize = 34.sp,
+                        fontSize = 28.sp,
                         fontWeight = FontWeight.Bold,
-                        lineHeight = 36.sp,
+                        lineHeight = 30.sp,
                     )
                 }
             }
