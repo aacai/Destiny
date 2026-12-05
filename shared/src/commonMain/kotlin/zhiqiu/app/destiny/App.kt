@@ -77,11 +77,7 @@ import zhiqiu.app.destiny.ui.DockItem
 import zhiqiu.app.destiny.ui.GlassDock
 import zhiqiu.applewidgets.kmp.liquid.liquidBackdropSource
 import zhiqiu.applewidgets.kmp.liquid.rememberLiquidBackdrop
-import compose.icons.TablerIcons
-import compose.icons.tablericons.Book
-import compose.icons.tablericons.GridDots
-import compose.icons.tablericons.Home
-import compose.icons.tablericons.Settings
+
 import zhiqiu.liuyao.ui.LiuYaoCaseViewer
 import zhiqiu.liuyao.ui.LiuYaoSave
 import zhiqiu.liuyao.ui.LiuYaoScreen
@@ -191,10 +187,10 @@ fun App(
     val dockBackdrop = rememberLiquidBackdrop()
     val dockItems = remember {
         listOf(
-            DockItem("home", "档案", TablerIcons.Home),
-            DockItem("tools", "工具", TablerIcons.GridDots),
-            DockItem("books", "书架", TablerIcons.Book),
-            DockItem("settings", "设置", TablerIcons.Settings),
+            DockItem("home", "档案", "⌂"),
+            DockItem("tools", "工具", "⊞"),
+            DockItem("books", "书架", "▤"),
+            DockItem("settings", "设置", "⚙"),
         )
     }
     var currentDock by remember { mutableStateOf("home") }
