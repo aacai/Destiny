@@ -24,11 +24,11 @@ composeIcons = "1.1.1"
 navigation = "2.9.1"
 kizitonwose-calendar = "2.10.1"
 kotlinx-serialization-json = "1.8.1"
-filekit = "0.15.0"
-ktor = "3.5.2"
-coil = "3.6.0"
+filekit = "0.17.1"
+ktor = "3.6.2"
+coil = "3.6.3"
 qrcode = "4.5.0"
-okio = "3.18.1"
+okio = "3.18.2"
 backdrop-kyant = "2.0.1"
 
 [libraries]
@@ -71,7 +71,6 @@ ktor-client-core = { module = "io.ktor:ktor-client-core", version.ref = "ktor" }
 ktor-client-content-negotiation = { module = "io.ktor:ktor-client-content-negotiation", version.ref = "ktor" }
 ktor-serialization-kotlinx-json = { module = "io.ktor:ktor-serialization-kotlinx-json", version.ref = "ktor" }
 ktor-client-mock = { module = "io.ktor:ktor-client-mock", version.ref = "ktor" }
-ktor-client-okhttp = { module = "io.ktor:ktor-client-okhttp", version.ref = "ktor" }
 ktor-client-darwin = { module = "io.ktor:ktor-client-darwin", version.ref = "ktor" }
 ktor-client-java = { module = "io.ktor:ktor-client-java", version.ref = "ktor" }
 ktor-client-js = { module = "io.ktor:ktor-client-js", version.ref = "ktor" }
