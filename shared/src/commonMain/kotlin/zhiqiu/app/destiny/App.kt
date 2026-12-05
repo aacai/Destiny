@@ -73,6 +73,15 @@ import zhiqiu.app.destiny.ui.theme.DestinyTheme
 import zhiqiu.app.destiny.ui.theme.DestinyThemeProvider
 import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.ThemeRevealOverlay
+import zhiqiu.app.destiny.ui.DockItem
+import zhiqiu.app.destiny.ui.GlassDock
+import zhiqiu.applewidgets.kmp.liquid.liquidBackdropSource
+import zhiqiu.applewidgets.kmp.liquid.rememberLiquidBackdrop
+import compose.icons.TablerIcons
+import compose.icons.tablericons.Book
+import compose.icons.tablericons.GridDots
+import compose.icons.tablericons.Home
+import compose.icons.tablericons.Settings
 import zhiqiu.liuyao.ui.LiuYaoCaseViewer
 import zhiqiu.liuyao.ui.LiuYaoSave
 import zhiqiu.liuyao.ui.LiuYaoScreen
@@ -179,6 +188,27 @@ fun App(
     val sharing = remember { BackupSharing(FileIoClient(createSharedHttpClient())) }
     val navController = rememberNavController()
     val toastState = rememberOinkToastState()
+    val dockBackdrop = rememberLiquidBackdrop()
+    val dockItems = remember {
+        listOf(
+            DockItem("home", "档案", TablerIcons.Home),
+            DockItem("tools", "工具", TablerIcons.GridDots),
+            DockItem("books", "书架", TablerIcons.Book),
+            DockItem("settings", "设置", TablerIcons.Settings),
+        )
+    }
+    var currentDock by remember { mutableStateOf("home") }
+    LaunchedEffect(Unit) {
+        navController.currentBackStackEntryFlow.collect { entry ->
+            currentDock = when (entry.destination.route) {
+                Routes.Books, Routes.Reader -> "books"
+                Routes.Settings, Routes.About -> "settings"
+                Routes.Liuyao, Routes.XiaoLiuRen, Routes.MeiHua,
+                Routes.Qimen, Routes.YangZhai, Routes.Yijing -> "tools"
+                else -> "home"
+            }
+        }
+    }
     // 存档后立刻跳详情时，observeAll 的 Flow 可能还没发新值，先用它兜底。
     var justSaved by remember { mutableStateOf<Profile?>(null) }
     // 主页(Routes.List)是导航栈根，永不 pop；防止连点返回把主页 pop 掉导致白屏。
@@ -270,6 +300,7 @@ fun App(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(colors.page)
+                        .liquidBackdropSource(dockBackdrop)
                         .padding(top = TitleBarBandHeight)
                         .safeDrawingPadding()
                         .imePadding(),
@@ -720,6 +751,31 @@ fun App(
                 origin = revealOrigin,
                 toDark = revealToDark,
                 progress = revealProgress.value,
+            )
+            GlassDock(
+                backdrop = dockBackdrop,
+                items = dockItems,
+                current = currentDock,
+                isLightTheme = colorMode == DestinyColorMode.Light,
+                visible = navController.currentBackStackEntry?.destination?.route in setOf(
+                    Routes.List, Routes.Books, Routes.Settings,
+                ),
+                onSelect = { key ->
+                    when (key) {
+                        "home", "tools" -> navController.navigate(Routes.List) {
+                            popUpTo(Routes.List) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                        "books" -> navController.navigate(Routes.Books) {
+                            popUpTo(Routes.List) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                        "settings" -> navController.navigate(Routes.Settings) {
+                            popUpTo(Routes.List) { inclusive = false }
+                            launchSingleTop = true
+                        }
+                    }
+                },
             )
             OinkToastHost(state = toastState, modifier = Modifier.fillMaxSize())
             }

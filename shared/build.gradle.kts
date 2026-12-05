@@ -113,6 +113,8 @@ kotlin {
             implementation(libs.androidx.room3.runtime)
             implementation(libs.kotlinx.serialization.json)
             implementation(libs.composeIcons.feather)
+            implementation(libs.composeIcons.tabler)
+            implementation(libs.backdrop.kyant)
             implementation(libs.filekit.dialogs.compose)
             implementation(project(":yangzhai-core"))
         }
