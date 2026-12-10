@@ -14,7 +14,7 @@ object XiaoLiuRenStrings {
 
     private val zh = mapOf(
         "back_short" to "‹ 返回",
-        "save_course" to "保存此课",
+        "save_course" to "保存并查看",
         "now" to "此刻",
         "solar" to "公历",
         "lunar" to "农历",
@@ -29,7 +29,7 @@ object XiaoLiuRenStrings {
 
     private val en = mapOf(
         "back_short" to "‹ Back",
-        "save_course" to "Save Case",
+        "save_course" to "Save and View",
         "now" to "Now",
         "solar" to "Gregorian",
         "lunar" to "Lunar",

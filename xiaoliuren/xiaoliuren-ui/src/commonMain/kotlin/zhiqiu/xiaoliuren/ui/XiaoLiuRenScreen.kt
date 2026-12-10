@@ -104,6 +104,7 @@ data class XiaoLiuRenSave(
     val countMonth: Int = 0,
     val countDay: Int = 0,
     val countHour: Int = 0,
+    val castText: String = "",
 )
 
 @Composable
@@ -120,7 +121,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
     var countDay by remember { mutableStateOf(now.dayCount.toString()) }
     var countHour by remember { mutableStateOf(now.hourCount.toString()) }
     // 公历起课：默认取设备此刻，可改年月日时分（对应 core 的 castFromSolar）
-    val solarParts = now.solarText.split(' ', '-', ':').mapNotNull { it.toIntOrNull() }
+    val solarParts = solarFields(now.solarText)
     var solarYear by remember { mutableIntStateOf(solarParts.getOrElse(0) { 2026 }) }
     var solarMonth by remember { mutableIntStateOf(solarParts.getOrElse(1) { 1 }) }
     var solarDay by remember { mutableIntStateOf(solarParts.getOrElse(2) { 1 }) }
@@ -130,7 +131,6 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
     var snapshot by remember { mutableStateOf(now) }
     var showRule by remember { mutableStateOf(false) }
     var savedId by remember { mutableStateOf<String?>(null) }
-    var savedHint by remember { mutableStateOf(false) }
 
     val reported = listOf(countMonth, countDay, countHour).map { reportedNumber(it) }
     val chart = when (mode) {
@@ -392,6 +392,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = {
             val id = savedId ?: newXlrId()
+            val castTime = solarFields(chart.solarText)
             val summary = buildString {
                 if (question.isNotBlank()) appendLine("【占问】${question.trim()}")
                 appendLine("【课式】${chart.castText}")
@@ -408,34 +409,24 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
                     groupName = "小六壬",
                     mode = mode.name,
                     question = question,
-                    solarYear = solarYear,
-                    solarMonth = solarMonth,
-                    solarDay = solarDay,
-                    solarHour = solarHour,
-                    solarMinute = solarMinute,
+                    solarYear = castTime.getOrElse(0) { solarYear },
+                    solarMonth = castTime.getOrElse(1) { solarMonth },
+                    solarDay = castTime.getOrElse(2) { solarDay },
+                    solarHour = castTime.getOrElse(3) { solarHour },
+                    solarMinute = castTime.getOrElse(4) { solarMinute },
                     lunarMonth = lunarMonth,
                     lunarDay = lunarDay,
                     hourBranchIndex = branch,
                     isLeapMonth = leap,
-                    countMonth = countMonth.toIntOrNull() ?: 0,
-                    countDay = countDay.toIntOrNull() ?: 0,
-                    countHour = countHour.toIntOrNull() ?: 0,
+                    countMonth = chart.monthCount,
+                    countDay = chart.dayCount,
+                    countHour = chart.hourCount,
+                    castText = chart.castText,
                 ),
             )
             savedId = id
-            savedHint = true
         }) {
             Text(XiaoLiuRenStrings.saveCourse, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        if (savedHint) {
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "已存入档案，可在「档案」页查看并批注",
-                color = XlrTheme.muted,
-                fontSize = 12.sp,
-                modifier = Modifier.fillMaxWidth(),
-                textAlign = TextAlign.Center,
-            )
         }
         Spacer(modifier = Modifier.height(24.dp))
         } // scroll body
@@ -805,6 +796,9 @@ private fun RowScope.ReportedField(caption: String, role: String, text: String, 
 private fun newXlrId(): String = buildString {
     repeat(32) { append("abcdefghijklmnopqrstuvwxyz0123456789"[Random.nextInt(36)]) }
 }
+
+private fun solarFields(text: String): List<Int> =
+    text.split(' ', '-', ':').mapNotNull { it.toIntOrNull() }
 
 /** 报数只取数字，空或越界时回落到 1，保证任何时候都有课式。 */
 private fun reportedNumber(text: String): Int =
