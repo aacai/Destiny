@@ -14,7 +14,7 @@ object QimenStrings {
 
     private val zh = mapOf(
         "back_short" to "‹ 返回",
-        "save_ju" to "保存此局",
+        "save_ju" to "保存并查看",
         "now" to "此刻",
         "pick" to "自选",
         "question" to "占问",
@@ -24,7 +24,7 @@ object QimenStrings {
 
     private val en = mapOf(
         "back_short" to "‹ Back",
-        "save_ju" to "Save Case",
+        "save_ju" to "Save and View",
         "now" to "Now",
         "pick" to "Pick",
         "question" to "Question",

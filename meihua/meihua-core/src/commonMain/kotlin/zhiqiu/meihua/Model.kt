@@ -151,6 +151,7 @@ data class MeiHuaChart(
     val cuoText: ZhouyiText,
     val zongText: ZhouyiText,
     val question: String = "",
+    val numbers: Pair<Int, Int>? = null,
 ) {
     val movingYaoName: String
         get() = when (movingYao) {

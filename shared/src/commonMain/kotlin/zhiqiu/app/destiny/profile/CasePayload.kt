@@ -3,6 +3,8 @@ package zhiqiu.app.destiny.profile
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import zhiqiu.liuyao.YaoKind
+import zhiqiu.liuyao.hexagramOf
 
 /**
  * 占卜案例的结构化起课数据。字段全部用基础类型，避免起课模块依赖 shared。
@@ -51,6 +53,7 @@ data class XiaoLiuRenPayload(
     val countMonth: Int = 0,
     val countDay: Int = 0,
     val countHour: Int = 0,
+    val castText: String = "",
 ) {
     companion object {
         fun decode(json: String): XiaoLiuRenPayload? = runCatching {
@@ -74,6 +77,12 @@ data class MeiHuaPayload(
     val upperNum: String = "3",
     val lowerNum: String = "5",
     val summary: String = "",
+    val upperTrigram: String = "",
+    val lowerTrigram: String = "",
+    val movingYao: Int = 0,
+    val posture: String = "",
+    val solarText: String = "",
+    val hexagramSummary: String = "",
 ) {
     companion object {
         fun decode(json: String): MeiHuaPayload? = runCatching {
@@ -108,6 +117,46 @@ data class QimenPayload(
     }
 
     fun encode(): String = CasePayloadJson.encodeToString(this)
+}
+
+internal fun Profile.divinationQuestion(): String = when (caseType) {
+    CaseType.LIUYAO -> LiuYaoPayload.decode(payload)?.question
+    CaseType.XIAOLIUREN -> XiaoLiuRenPayload.decode(payload)?.question
+    CaseType.MEIHUA -> MeiHuaPayload.decode(payload)?.question
+    CaseType.QIMEN -> QimenPayload.decode(payload)?.question
+    else -> ""
+} ?: noteField("占问")
+
+internal fun Profile.divinationResult(): String = when (caseType) {
+    CaseType.LIUYAO -> {
+        val kinds = LiuYaoPayload.decode(payload)?.yaoKinds.orEmpty().mapNotNull { name ->
+            YaoKind.entries.find { it.name == name }
+        }
+        if (kinds.size == 6) {
+            val original = hexagramOf(kinds.map { if (it.isYang) 1 else 0 })
+            if (kinds.any { it.isMoving }) {
+                val changed = hexagramOf(kinds.map { if (it.isYang != it.isMoving) 1 else 0 })
+                "${original.fullName} → ${changed.fullName}"
+            } else {
+                original.fullName
+            }
+        } else {
+            listOf(noteField("本卦"), noteField("变卦")).filter { it.isNotBlank() }.joinToString(" → ")
+        }
+    }
+    CaseType.XIAOLIUREN -> XiaoLiuRenPayload.decode(payload)?.castText.orEmpty().ifBlank { noteField("课式") }
+    CaseType.MEIHUA -> MeiHuaPayload.decode(payload)?.let {
+        it.hexagramSummary.ifBlank { it.summary }
+    }.orEmpty().ifBlank { noteField("卦象") }
+    CaseType.QIMEN -> QimenPayload.decode(payload)?.let {
+        listOf(it.yuanText, it.dunText).filter { value -> value.isNotBlank() }.joinToString(" · ")
+    }.orEmpty().ifBlank { noteField("局式") }
+    else -> ""
+}
+
+private fun Profile.noteField(label: String): String {
+    val prefix = "【$label】"
+    return note.lineSequence().firstOrNull { it.startsWith(prefix) }?.removePrefix(prefix)?.trim().orEmpty()
 }
 
 private val CasePayloadJson = Json {

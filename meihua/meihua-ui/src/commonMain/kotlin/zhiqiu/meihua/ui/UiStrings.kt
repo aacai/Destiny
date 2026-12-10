@@ -14,7 +14,7 @@ object MeiHuaStrings {
 
     private val zh = mapOf(
         "back_short" to "‹ 返回",
-        "save_gua" to "保存此卦",
+        "save_gua" to "保存并查看",
         "now" to "此刻",
         "lunar" to "农历",
         "numbers" to "报数",
@@ -26,7 +26,7 @@ object MeiHuaStrings {
 
     private val en = mapOf(
         "back_short" to "‹ Back",
-        "save_gua" to "Save Case",
+        "save_gua" to "Save and View",
         "now" to "Now",
         "lunar" to "Lunar",
         "numbers" to "Numbers",

@@ -26,16 +26,19 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.savedstate.read
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
@@ -49,6 +52,7 @@ import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.profile.ProfileRepository
 import zhiqiu.app.destiny.profile.QimenPayload
 import zhiqiu.app.destiny.profile.XiaoLiuRenPayload
+import zhiqiu.app.destiny.profile.divinationQuestion
 import zhiqiu.app.destiny.platform.AppBackHandler
 import zhiqiu.app.destiny.platform.NativeTitleBarSync
 import zhiqiu.app.destiny.platform.StatusBarIconSync
@@ -79,7 +83,6 @@ import zhiqiu.applewidgets.kmp.liquid.liquidBackdropSource
 import zhiqiu.applewidgets.kmp.liquid.rememberLiquidBackdrop
 
 import zhiqiu.liuyao.ui.LiuYaoCaseViewer
-import zhiqiu.liuyao.ui.LiuYaoSave
 import zhiqiu.liuyao.ui.LiuYaoScreen
 import zhiqiu.liuyao.ui.ZhouyiBrowserScreen
 import zhiqiu.meihua.ui.MeiHuaCaseViewer
@@ -87,7 +90,6 @@ import zhiqiu.meihua.ui.MeiHuaScreen
 import zhiqiu.qimen.ui.QimenCaseViewer
 import zhiqiu.qimen.ui.QimenScreen
 import zhiqiu.xiaoliuren.ui.XiaoLiuRenCaseViewer
-import zhiqiu.xiaoliuren.ui.XiaoLiuRenSave
 import zhiqiu.xiaoliuren.ui.XiaoLiuRenScreen
 
 private const val MotionDurationShort = 150
@@ -179,7 +181,8 @@ fun App(
     themes: DestinyAppThemes = DestinyAppThemes.Default,
 ) {
     val scope = rememberCoroutineScope()
-    val profiles by repository.observeAll().collectAsState(initial = emptyList())
+    val loadedProfiles: List<Profile>? by repository.observeAll().collectAsState(initial = null)
+    val profiles = loadedProfiles.orEmpty()
     val readerStore = remember(repository) { repository.readerStore }
     val sharing = remember { BackupSharing(FileIoClient(createSharedHttpClient())) }
     val navController = rememberNavController()
@@ -207,27 +210,37 @@ fun App(
     }
     // 存档后立刻跳详情时，observeAll 的 Flow 可能还没发新值，先用它兜底。
     var justSaved by remember { mutableStateOf<Profile?>(null) }
+    var archiveGroup by rememberSaveable { mutableStateOf(CaseType.DIVINATION_GROUP) }
+    var archiveReset by rememberSaveable { mutableIntStateOf(0) }
+    val savingDivinations = remember { mutableSetOf<String>() }
     // 主页(Routes.List)是导航栈根，永不 pop；防止连点返回把主页 pop 掉导致白屏。
     fun goBack() {
         if (navController.previousBackStackEntry != null) navController.popBackStack()
     }
 
-    // 起卦存档后直接打开详情，让用户看到保存结果；返回时回到档案列表。
-    fun openSavedCase(saved: Profile) {
-        justSaved = saved
-        toastState.show(AppStrings.t("saved"), OinkToastVariant.Success)
-        navController.navigate(Routes.chart(saved.id)) {
-            popUpTo(Routes.List)
-            launchSingleTop = true
+    fun saveDivination(source: NavBackStackEntry, profile: Profile) {
+        if (navController.currentBackStackEntry != source || !savingDivinations.add(source.id)) return
+        scope.launch {
+            try {
+                val saved = repository.upsert(profile)
+                toastState.show(AppStrings.t("saved_divination"), OinkToastVariant.Success)
+                if (navController.currentBackStackEntry == source) {
+                    justSaved = saved
+                    archiveGroup = CaseType.DIVINATION_GROUP
+                    archiveReset++
+                    navController.navigate(Routes.chart(saved.id)) {
+                        popUpTo(Routes.List)
+                        launchSingleTop = true
+                    }
+                }
+            } catch (exception: CancellationException) {
+                throw exception
+            } catch (_: Exception) {
+                toastState.show(AppStrings.t("divination_save_failed"), OinkToastVariant.Danger)
+            } finally {
+                savingDivinations.remove(source.id)
+            }
         }
-    }
-
-    fun caseQuestion(profile: Profile): String = when (profile.caseType) {
-        CaseType.LIUYAO -> LiuYaoPayload.decode(profile.payload)?.question.orEmpty()
-        CaseType.XIAOLIUREN -> XiaoLiuRenPayload.decode(profile.payload)?.question.orEmpty()
-        CaseType.MEIHUA -> MeiHuaPayload.decode(profile.payload)?.question.orEmpty()
-        CaseType.QIMEN -> QimenPayload.decode(profile.payload)?.question.orEmpty()
-        else -> ""
     }
 
     fun withQuestion(profile: Profile, question: String): String = when (profile.caseType) {
@@ -338,6 +351,9 @@ fun App(
                 composable(Routes.List) {
                     ProfileListScreen(
                         profiles = profiles,
+                        group = archiveGroup,
+                        onGroupChange = { archiveGroup = it },
+                        archiveReset = archiveReset,
                         onAdd = { navController.navigate(Routes.Add) },
                         onOpen = { profile ->
                             navController.navigate(Routes.chart(profile.id))
@@ -370,104 +386,101 @@ fun App(
                         onBack = { goBack() },
                     )
                 }
-                composable(Routes.XiaoLiuRen) {
+                composable(Routes.XiaoLiuRen) { entry ->
                     XiaoLiuRenScreen(
                         onBack = { goBack() },
                         darkTheme = colorMode == DestinyColorMode.Dark,
                         themeConfig = themes.xlr,
                         onSave = { save ->
-                            scope.launch {
-                                val now = Clock.System.now().toEpochMilliseconds()
-                                val saved = repository.upsert(
-                                    Profile(
-                                        id = save.id,
-                                        name = save.name,
-                                        gender = "",
-                                        birthdayType = "",
-                                        birthday = "",
-                                        timeIndex = 0,
-                                        note = save.note,
-                                        caseType = CaseType.XIAOLIUREN,
-                                        payload = XiaoLiuRenPayload(
-                                            mode = save.mode, question = save.question,
-                                            solarYear = save.solarYear, solarMonth = save.solarMonth,
-                                            solarDay = save.solarDay, solarHour = save.solarHour,
-                                            solarMinute = save.solarMinute,
-                                            lunarMonth = save.lunarMonth, lunarDay = save.lunarDay,
-                                            hourBranchIndex = save.hourBranchIndex,
-                                            isLeapMonth = save.isLeapMonth,
-                                            countMonth = save.countMonth, countDay = save.countDay,
-                                            countHour = save.countHour,
-                                        ).encode(),
-                                        groupName = save.groupName,
-                                        createdAt = now,
-                                        updatedAt = now,
-                                    ),
-                                )
-                                openSavedCase(saved)
-                            }
+                            val now = Clock.System.now().toEpochMilliseconds()
+                            saveDivination(
+                                entry,
+                                Profile(
+                                    id = save.id,
+                                    name = save.name,
+                                    gender = "",
+                                    birthdayType = "",
+                                    birthday = "",
+                                    timeIndex = 0,
+                                    note = save.note,
+                                    caseType = CaseType.XIAOLIUREN,
+                                    payload = XiaoLiuRenPayload(
+                                        mode = save.mode, question = save.question,
+                                        solarYear = save.solarYear, solarMonth = save.solarMonth,
+                                        solarDay = save.solarDay, solarHour = save.solarHour,
+                                        solarMinute = save.solarMinute,
+                                        lunarMonth = save.lunarMonth, lunarDay = save.lunarDay,
+                                        hourBranchIndex = save.hourBranchIndex,
+                                        isLeapMonth = save.isLeapMonth,
+                                        countMonth = save.countMonth, countDay = save.countDay,
+                                        countHour = save.countHour, castText = save.castText,
+                                    ).encode(),
+                                    groupName = save.groupName,
+                                    createdAt = now,
+                                    updatedAt = now,
+                                ),
+                            )
                         },
                     )
                 }
-                composable(Routes.MeiHua) {
+                composable(Routes.MeiHua) { entry ->
                     MeiHuaScreen(
                         onBack = { goBack() },
                         darkTheme = colorMode == DestinyColorMode.Dark,
                         themeConfig = themes.mh,
                         onSave = { save ->
-                            scope.launch {
-                                val now = Clock.System.now().toEpochMilliseconds()
-                                val saved = repository.upsert(
-                                    Profile(
-                                        id = save.id,
-                                        name = save.name,
-                                        gender = "", birthdayType = "", birthday = "", timeIndex = 0,
-                                        note = save.note,
-                                        caseType = CaseType.MEIHUA,
-                                        payload = MeiHuaPayload(
-                                            tab = save.tab, question = save.question,
-                                            lunarMonth = save.lunarMonth, lunarDay = save.lunarDay,
-                                            hourBranch = save.hourBranch, yearBranch = save.yearBranch,
-                                            leap = save.leap, upperNum = save.upperNum,
-                                            lowerNum = save.lowerNum, summary = save.summary,
-                                        ).encode(),
-                                        groupName = save.groupName,
-                                        createdAt = now, updatedAt = now,
-                                    ),
-                                )
-                                openSavedCase(saved)
-                            }
+                            val now = Clock.System.now().toEpochMilliseconds()
+                            saveDivination(
+                                entry,
+                                Profile(
+                                    id = save.id,
+                                    name = save.name,
+                                    gender = "", birthdayType = "", birthday = "", timeIndex = 0,
+                                    note = save.note,
+                                    caseType = CaseType.MEIHUA,
+                                    payload = MeiHuaPayload(
+                                        tab = save.tab, question = save.question,
+                                        lunarMonth = save.lunarMonth, lunarDay = save.lunarDay,
+                                        hourBranch = save.hourBranch, yearBranch = save.yearBranch,
+                                        leap = save.leap, upperNum = save.upperNum,
+                                        lowerNum = save.lowerNum, summary = save.summary,
+                                        upperTrigram = save.upperTrigram, lowerTrigram = save.lowerTrigram,
+                                        movingYao = save.movingYao, posture = save.posture,
+                                        solarText = save.solarText, hexagramSummary = save.hexagramSummary,
+                                    ).encode(),
+                                    groupName = save.groupName,
+                                    createdAt = now, updatedAt = now,
+                                ),
+                            )
                         },
                     )
                 }
-                composable(Routes.Qimen) {
+                composable(Routes.Qimen) { entry ->
                     QimenScreen(
                         onBack = { goBack() },
                         darkTheme = colorMode == DestinyColorMode.Dark,
                         onSave = { save ->
-                            scope.launch {
-                                val now = Clock.System.now().toEpochMilliseconds()
-                                val saved = repository.upsert(
-                                    Profile(
-                                        id = save.id,
-                                        name = save.name,
-                                        gender = "", birthdayType = "", birthday = "", timeIndex = 0,
-                                        note = save.note,
-                                        caseType = CaseType.QIMEN,
-                                        payload = QimenPayload(
-                                            mode = save.mode, question = save.question,
-                                            year = save.year, month = save.month, day = save.day,
-                                            hour = save.hour, minute = save.minute,
-                                            plate = save.plate, boundary = save.boundary,
-                                            solarText = save.solarText, pillarText = save.pillarText,
-                                            yuanText = save.yuanText, dunText = save.dunText,
-                                        ).encode(),
-                                        groupName = save.groupName,
-                                        createdAt = now, updatedAt = now,
-                                    ),
-                                )
-                                openSavedCase(saved)
-                            }
+                            val now = Clock.System.now().toEpochMilliseconds()
+                            saveDivination(
+                                entry,
+                                Profile(
+                                    id = save.id,
+                                    name = save.name,
+                                    gender = "", birthdayType = "", birthday = "", timeIndex = 0,
+                                    note = save.note,
+                                    caseType = CaseType.QIMEN,
+                                    payload = QimenPayload(
+                                        mode = save.mode, question = save.question,
+                                        year = save.year, month = save.month, day = save.day,
+                                        hour = save.hour, minute = save.minute,
+                                        plate = save.plate, boundary = save.boundary,
+                                        solarText = save.solarText, pillarText = save.pillarText,
+                                        yuanText = save.yuanText, dunText = save.dunText,
+                                    ).encode(),
+                                    groupName = save.groupName,
+                                    createdAt = now, updatedAt = now,
+                                ),
+                            )
                         },
                     )
                 }
@@ -477,40 +490,38 @@ fun App(
                         onBack = { goBack() },
                     )
                 }
-                composable(Routes.Liuyao) {
+                composable(Routes.Liuyao) { entry ->
                     LiuYaoScreen(
                         onBack = { goBack() },
                         onOpenYijing = { navController.navigate(Routes.Yijing) },
                         darkTheme = colorMode == DestinyColorMode.Dark,
                         themeConfig = themes.pan,
                         onSave = { save ->
-                            scope.launch {
-                                val now = Clock.System.now().toEpochMilliseconds()
-                                val saved = repository.upsert(
-                                    Profile(
-                                        id = save.id,
-                                        name = save.name,
-                                        gender = "",
-                                        birthdayType = "",
-                                        birthday = "",
-                                        timeIndex = 0,
-                                        note = save.note,
-                                        caseType = CaseType.LIUYAO,
-                                        payload = LiuYaoPayload(
-                                            yaoKinds = save.yaoKinds,
-                                            year = save.year, month = save.month, day = save.day,
-                                            hour = save.hour, minute = save.minute,
-                                            topic = save.topic, sub = save.sub,
-                                            guaZhu = save.guaZhu, gender = save.gender,
-                                            question = save.question,
-                                        ).encode(),
-                                        groupName = save.groupName,
-                                        createdAt = now,
-                                        updatedAt = now,
-                                    ),
-                                )
-                                openSavedCase(saved)
-                            }
+                            val now = Clock.System.now().toEpochMilliseconds()
+                            saveDivination(
+                                entry,
+                                Profile(
+                                    id = save.id,
+                                    name = save.name,
+                                    gender = "",
+                                    birthdayType = "",
+                                    birthday = "",
+                                    timeIndex = 0,
+                                    note = save.note,
+                                    caseType = CaseType.LIUYAO,
+                                    payload = LiuYaoPayload(
+                                        yaoKinds = save.yaoKinds,
+                                        year = save.year, month = save.month, day = save.day,
+                                        hour = save.hour, minute = save.minute,
+                                        topic = save.topic, sub = save.sub,
+                                        guaZhu = save.guaZhu, gender = save.gender,
+                                        question = save.question,
+                                    ).encode(),
+                                    groupName = save.groupName,
+                                    createdAt = now,
+                                    updatedAt = now,
+                                ),
+                            )
                         },
                     )
                 }
@@ -591,13 +602,13 @@ fun App(
                             ?: justSaved?.takeIf { it.id == profileId }
                     }
                     if (profile == null) {
-                        LaunchedEffect(profileId) {
-                            goBack()
+                        if (loadedProfiles != null) {
+                            LaunchedEffect(profileId) { goBack() }
                         }
                     } else {
                         val noteSection: @Composable () -> Unit = {
                             CaseNoteSection(
-                                question = caseQuestion(profile),
+                                question = profile.divinationQuestion(),
                                 note = profile.note,
                                 onSaveNote = { newNote ->
                                     scope.launch {
@@ -662,6 +673,11 @@ fun App(
                                     upperNum = p?.upperNum ?: "3",
                                     lowerNum = p?.lowerNum ?: "5",
                                     summary = p?.summary.orEmpty(),
+                                    upperTrigram = p?.upperTrigram.orEmpty(),
+                                    lowerTrigram = p?.lowerTrigram.orEmpty(),
+                                    movingYao = p?.movingYao ?: 0,
+                                    posture = p?.posture.orEmpty(),
+                                    solarText = p?.solarText.orEmpty(),
                                     onBack = { goBack() },
                                     onEdit = { navController.navigate(Routes.caseEdit(profile.id)) },
                                     noteSection = noteSection,
@@ -722,7 +738,7 @@ fun App(
                     } else {
                         CaseEditScreen(
                             profile = profile,
-                            question = caseQuestion(profile),
+                            question = profile.divinationQuestion(),
                             onBack = { goBack() },
                             onSave = { name, question, note ->
                                 scope.launch {

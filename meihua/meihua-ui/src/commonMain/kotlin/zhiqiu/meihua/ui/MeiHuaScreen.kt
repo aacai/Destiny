@@ -50,10 +50,12 @@ import zhiqiu.liuyao.Trigram
 import zhiqiu.meihua.BRANCH_LABELS
 import zhiqiu.meihua.DEFAULT_CONVENTIONS
 import zhiqiu.meihua.MAX_NUMBER
+import zhiqiu.meihua.LunarStamp
 import zhiqiu.meihua.MeiHuaChart
 import zhiqiu.meihua.Posture
 import zhiqiu.meihua.castFromLunar
 import zhiqiu.meihua.castFromNumbers
+import zhiqiu.meihua.castFromRandomNumbers
 import zhiqiu.meihua.castFromXiang
 import zhiqiu.meihua.castManual
 import zhiqiu.meihua.castNow
@@ -88,6 +90,12 @@ data class MeiHuaSave(
     val upperNum: String = "3",
     val lowerNum: String = "5",
     val summary: String = "",
+    val upperTrigram: String = "",
+    val lowerTrigram: String = "",
+    val movingYao: Int = 0,
+    val posture: String = "",
+    val solarText: String = "",
+    val hexagramSummary: String = "",
 )
 
 @Composable
@@ -120,15 +128,53 @@ fun MeiHuaCaseViewer(
     noteSection: (@Composable () -> Unit)? = null,
     darkTheme: Boolean = false,
     themeConfig: MhThemeConfig = MhThemeConfig.Default,
+    upperTrigram: String = "",
+    lowerTrigram: String = "",
+    movingYao: Int = 0,
+    posture: String = "",
+    solarText: String = "",
 ) {
     MhThemeProvider(darkTheme = darkTheme, config = themeConfig) {
-        val rebuildable = tab == "NOW" || tab == "LUNAR" || tab == "NUMBERS"
-        val chart = remember(tab, question, lunarMonth, lunarDay, hourBranch, yearBranch, leap, upperNum, lowerNum) {
-            if (!rebuildable) null else runCatching {
-                if (tab == "NUMBERS") {
-                    castFromNumbers(parseNum(upperNum), parseNum(lowerNum), lunarMonth, question)
-                } else {
-                    castFromLunar(yearBranch, lunarMonth, lunarDay, hourBranch, leap, question)
+        val chart = remember(
+            tab, question, lunarMonth, lunarDay, hourBranch, yearBranch, leap, upperNum, lowerNum,
+            summary, upperTrigram, lowerTrigram, movingYao, posture, solarText,
+        ) {
+            runCatching {
+                when (tab) {
+                    "NOW", "LUNAR" -> castFromLunar(
+                        yearBranch, lunarMonth, lunarDay, hourBranch, leap,
+                        solarText = solarText, question = question,
+                    )
+                    "NUMBERS" -> castFromNumbers(parseNum(upperNum), parseNum(lowerNum), lunarMonth, question)
+                    "XIANG" -> castFromXiang(
+                        upper = Trigram.valueOf(upperTrigram),
+                        lower = Trigram.valueOf(lowerTrigram),
+                        hourBranchNum = hourBranch,
+                        posture = Posture.valueOf(posture),
+                        stamp = LunarStamp(
+                            yearBranchNum = yearBranch,
+                            month = lunarMonth,
+                            day = lunarDay,
+                            hourBranchNum = hourBranch,
+                            isLeapMonth = leap,
+                            yearBranchLabel = BRANCH_LABELS[yearBranch - 1],
+                            hourBranchLabel = BRANCH_LABELS[hourBranch - 1],
+                            solarText = solarText,
+                        ),
+                        question = question,
+                    )
+                    "MANUAL" -> castManual(
+                        Trigram.valueOf(upperTrigram), Trigram.valueOf(lowerTrigram), movingYao, lunarMonth, question,
+                    )
+                    "RANDOM" -> {
+                        val legacyNumbers = if (upperTrigram.isBlank()) {
+                            summary.removePrefix("随机 ").substringBefore(" → ").split('、')
+                        } else {
+                            listOf(upperNum, lowerNum)
+                        }
+                        castFromRandomNumbers(legacyNumbers[0].toInt(), legacyNumbers[1].toInt(), lunarMonth, question)
+                    }
+                    else -> null
                 }
             }.getOrNull()
         }
@@ -383,6 +429,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = {
             val id = buildString { repeat(32) { append("abcdefghijklmnopqrstuvwxyz0123456789"[kotlin.random.Random.nextInt(36)]) } }
+            val castStamp = chart.stamp
             onSave(
                 MeiHuaSave(
                     id = id,
@@ -390,9 +437,20 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
                     note = noteText,
                     groupName = "梅花",
                     tab = tab.name, question = question,
-                    lunarMonth = lunarMonth, lunarDay = lunarDay,
-                    hourBranch = hourBranch, yearBranch = yearBranch, leap = leap,
-                    upperNum = upperNum, lowerNum = lowerNum, summary = chart.trace.summary,
+                    lunarMonth = castStamp?.month ?: chart.lunarMonth ?: lunarMonth,
+                    lunarDay = castStamp?.day ?: lunarDay,
+                    hourBranch = castStamp?.hourBranchNum ?: hourBranch,
+                    yearBranch = castStamp?.yearBranchNum ?: yearBranch,
+                    leap = castStamp?.isLeapMonth ?: leap,
+                    upperNum = chart.numbers?.first?.toString() ?: upperNum,
+                    lowerNum = chart.numbers?.second?.toString() ?: lowerNum,
+                    summary = chart.trace.summary,
+                    upperTrigram = chart.upper.name,
+                    lowerTrigram = chart.lower.name,
+                    movingYao = chart.movingYao,
+                    posture = chart.posture?.name.orEmpty(),
+                    solarText = castStamp?.solarText.orEmpty(),
+                    hexagramSummary = "${chart.ben.fullName} → ${chart.bian.fullName}",
                 ),
             )
         }) {

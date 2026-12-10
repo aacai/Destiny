@@ -229,11 +229,20 @@ fun castRandom(
     lunarMonthForWang: Int? = null,
     question: String = "",
 ): MeiHuaChart {
-    val a = random.nextInt(1, 64)
-    val b = random.nextInt(1, 64)
+    return castFromRandomNumbers(random.nextInt(1, 64), random.nextInt(1, 64), lunarMonthForWang, question)
+}
+
+/** 用存档中的两个随机数重建原卦与取数过程。 */
+fun castFromRandomNumbers(
+    a: Int,
+    b: Int,
+    lunarMonthForWang: Int? = null,
+    question: String = "",
+): MeiHuaChart {
     val chart = castFromNumbers(a, b, lunarMonthForWang, question)
     return chart.copy(
         method = CastMethod.RANDOM,
+        numbers = a to b,
         trace = chart.trace.copy(
             method = CastMethod.RANDOM,
             summary = "随机 $a、$b → " + chart.trace.summary.substringAfter(" → "),

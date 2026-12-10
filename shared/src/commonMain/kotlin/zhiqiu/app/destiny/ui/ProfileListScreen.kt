@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -26,7 +29,6 @@ import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import zhiqiu.app.destiny.oinkcompat.AlertDialog
 import zhiqiu.app.destiny.oinkcompat.Button
-import zhiqiu.app.destiny.oinkcompat.OutlinedButton
 import zhiqiu.app.destiny.oinkcompat.DropdownMenu
 import zhiqiu.app.destiny.oinkcompat.DropdownMenuItem
 import zhiqiu.app.destiny.oinkcompat.ExperimentalMaterial3Api
@@ -44,6 +46,7 @@ import zhiqiu.app.destiny.oinkcompat.CircularProgressIndicator
 import zhiqiu.app.destiny.i18n.AppStrings
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -61,10 +64,10 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
@@ -72,14 +75,14 @@ import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Aperture
 import compose.icons.feathericons.Grid
 import compose.icons.feathericons.Compass
+import compose.icons.feathericons.Home
+import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Download
 import compose.icons.feathericons.Hexagon
 import compose.icons.feathericons.Link
-import compose.icons.feathericons.Plus
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Share2
 import compose.icons.feathericons.Settings
-import compose.icons.feathericons.Star
 import compose.icons.feathericons.Trash2
 import compose.icons.feathericons.Upload
 import compose.icons.feathericons.Moon
@@ -95,9 +98,12 @@ import io.github.vinceglb.filekit.dialogs.FileKitType
 import io.github.vinceglb.filekit.dialogs.compose.rememberFilePickerLauncher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import zhiqiu.app.destiny.db.ReaderPrefEntity
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.toLocalDateTime
+import kotlin.time.Instant
 import zhiqiu.app.destiny.profile.CaseType
-import zhiqiu.app.destiny.profile.SanCai
+import zhiqiu.app.destiny.profile.divinationQuestion
+import zhiqiu.app.destiny.profile.divinationResult
 import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.sharing.BackupSharing
 import zhiqiu.app.destiny.sharing.generateQrCodePng
@@ -147,6 +153,9 @@ private fun TipIconButton(
 @Composable
 fun ProfileListScreen(
     profiles: List<Profile>,
+    group: String,
+    onGroupChange: (String) -> Unit,
+    archiveReset: Int,
     onAdd: () -> Unit,
     onOpen: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
@@ -165,13 +174,6 @@ fun ProfileListScreen(
     onToggleColorMode: (Offset) -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
-    val Muted = DestinyTheme.muted
-    var query by rememberSaveable { mutableStateOf("") }
-    var groupFilter by rememberSaveable { mutableStateOf(SanCai.REN) }
-    var typeFilter by rememberSaveable { mutableStateOf<String?>(null) }
-    var sortKey by rememberSaveable { mutableStateOf(SortKey.CREATED) }
-    var ascending by rememberSaveable { mutableStateOf(false) }
-    var showFilter by remember { mutableStateOf(false) }
     var showExport by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var themeButtonCoords by remember { mutableStateOf<LayoutCoordinates?>(null) }
@@ -213,226 +215,96 @@ fun ProfileListScreen(
         },
     )
 
-    val q = query.trim()
-    val groupTotal = profiles.count { SanCai.of(it.caseType) == groupFilter }
-    val filtered = profiles.filter { p ->
-        val groupOk = SanCai.of(p.caseType) == groupFilter
-        val typeOk = typeFilter == null || p.caseType == typeFilter
-        val queryOk = q.isBlank() ||
-            p.name.contains(q, ignoreCase = true) ||
-            p.birthday.contains(q, ignoreCase = true) ||
-            p.solarDateDisplay.contains(q, ignoreCase = true) ||
-            p.baziSummary.contains(q, ignoreCase = true) ||
-            p.note.contains(q, ignoreCase = true) ||
-            p.groupName.contains(q, ignoreCase = true) ||
-            AppStrings.caseTypeLabel(p.caseType).contains(q, ignoreCase = true) ||
-            p.payload.contains(q, ignoreCase = true)
-        groupOk && typeOk && queryOk
-    }
-    val sorted = when (sortKey) {
-        SortKey.NAME ->
-            if (ascending) filtered.sortedBy { it.name } else filtered.sortedByDescending { it.name }
-        SortKey.BIRTH ->
-            if (ascending) filtered.sortedBy { birthSortValue(it) } else filtered.sortedByDescending { birthSortValue(it) }
-        SortKey.CREATED ->
-            if (ascending) filtered.sortedBy { it.createdAt } else filtered.sortedByDescending { it.createdAt }
-    }
-    val filterActive = typeFilter != null || sortKey != SortKey.CREATED || !ascending
-
     Box(modifier = Modifier.fillMaxSize().background(DestinyTheme.page)) {
-        Column(modifier = Modifier.fillMaxSize()) {
-        DestinyTopBar(
-            title = "${sanCaiLabel(groupFilter)} · ${AppStrings.archive}",
-            subtitle = when {
-                q.isNotBlank() -> "${AppStrings.match} ${sorted.size} / $groupTotal"
-                filterActive -> "${sorted.size} / $groupTotal"
-                else -> AppStrings.totalArchives(groupTotal)
-            },
-            actions = {
-                Box(modifier = Modifier.onGloballyPositioned { themeButtonCoords = it }) {
+        Column(
+            modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter),
+        ) {
+            DestinyTopBar(
+                title = AppStrings.t("home_title"),
+                actions = {
                     TipIconButton(
-                        icon = if (colorMode == DestinyColorMode.Dark) FeatherIcons.Sun else FeatherIcons.Moon,
-                        contentDescription = if (colorMode == DestinyColorMode.Dark) AppStrings.dayMode else AppStrings.nightMode,
-                        onClick = {
-                            val coords = themeButtonCoords
-                            val origin = if (coords != null) {
-                                val p = coords.positionInRoot()
-                                Offset(
-                                    x = p.x + coords.size.width / 2f,
-                                    y = p.y + coords.size.height / 2f,
-                                )
-                            } else Offset.Zero
-                            onToggleColorMode(origin)
-                        },
+                        icon = FeatherIcons.Home,
+                        contentDescription = AppStrings.yangzhai,
+                        onClick = onOpenYangZhai,
                     )
-                }
-                TipIconButton(
-                    icon = FeatherIcons.MoreVertical,
-                    contentDescription = AppStrings.dataBackup,
-                    onClick = { showMenu = !showMenu },
-                )
-            },
-        )
-        Column(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            SearchBar(
-                query = query,
-                onQueryChange = { query = it },
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                GroupTabRow(
-                    current = groupFilter,
-                    counts = remember(profiles) {
-                        profiles.groupingBy { SanCai.of(it.caseType) }.eachCount()
-                    },
-                    onSelect = { group ->
-                        if (group != groupFilter) {
-                            groupFilter = group
-                            typeFilter = null
-                        }
-                    },
-                    modifier = Modifier.weight(1f),
-                )
-                Spacer(modifier = Modifier.width(8.dp))
-                FilterToggle(
-                    active = filterActive,
-                    onClick = { showFilter = !showFilter },
-                )
-            }
-            QuickTools(
-                group = groupFilter,
-                onAdd = onAdd,
-                onOpenLiuyao = onOpenLiuyao,
-                onOpenXiaoLiuRen = onOpenXiaoLiuRen,
-                onOpenMeiHua = onOpenMeiHua,
-                onOpenQimen = onOpenQimen,
-                onOpenYangZhai = onOpenYangZhai,
-            )
-            if (showFilter) {
-                DestinyCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(AppStrings.type, color = DestinyTheme.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        TypeFilterRow(
-                            current = typeFilter,
-                            types = SanCai.typesOf(groupFilter),
-                            counts = remember(profiles) { profiles.groupingBy { it.caseType }.eachCount() },
-                            onSelect = { typeFilter = it },
+                    Box(modifier = Modifier.onGloballyPositioned { themeButtonCoords = it }) {
+                        TipIconButton(
+                            icon = if (colorMode == DestinyColorMode.Dark) FeatherIcons.Sun else FeatherIcons.Moon,
+                            contentDescription = if (colorMode == DestinyColorMode.Dark) AppStrings.dayMode else AppStrings.nightMode,
+                            onClick = {
+                                val coords = themeButtonCoords
+                                val origin = if (coords != null) {
+                                    val p = coords.positionInRoot()
+                                    Offset(
+                                        x = p.x + coords.size.width / 2f,
+                                        y = p.y + coords.size.height / 2f,
+                                    )
+                                } else Offset.Zero
+                                onToggleColorMode(origin)
+                            },
                         )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                    }
+                    Box {
+                        TipIconButton(
+                            icon = FeatherIcons.MoreVertical,
+                            contentDescription = AppStrings.t("more"),
+                            onClick = { showMenu = true },
+                        )
+                        DropdownMenu(
+                            expanded = showMenu,
+                            onDismissRequest = { showMenu = false },
+                            containerColor = DestinyTheme.card,
                         ) {
-                            Text(AppStrings.sort, color = DestinyTheme.muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                            SortButton(
-                                current = sortKey,
-                                ascending = ascending,
-                                onSelect = { key ->
-                                    if (sortKey == key) {
-                                        ascending = !ascending
-                                    } else {
-                                        sortKey = key
-                                        ascending = key != SortKey.BIRTH
-                                    }
-                                },
-                            )
+                            MenuAction(FeatherIcons.Upload, AppStrings.exportBackup) {
+                                showMenu = false
+                                exportMsg = ""
+                                showExport = true
+                            }
+                            MenuAction(FeatherIcons.Download, AppStrings.importBackup) {
+                                showMenu = false
+                                importMsg = ""
+                                showImport = true
+                            }
+                            MenuAction(FeatherIcons.Share2, AppStrings.shareLink) {
+                                showMenu = false
+                                shareMsg = ""
+                                shareQr.value = null
+                                showShare = true
+                            }
+                            MenuAction(FeatherIcons.Link, AppStrings.importLink) {
+                                showMenu = false
+                                linkImportMsg = ""
+                                showLinkImport = true
+                            }
+                            MenuAction(FeatherIcons.BookOpen, AppStrings.bookshelf) {
+                                showMenu = false
+                                onOpenBooks()
+                            }
+                            MenuAction(FeatherIcons.Settings, AppStrings.settings) {
+                                showMenu = false
+                                onOpenSettings()
+                            }
+                            MenuAction(FeatherIcons.Aperture, AppStrings.about) {
+                                showMenu = false
+                                onOpenAbout()
+                            }
                         }
-                        if (filterActive) {
-                            TextButton(
-                                onClick = {
-                                    typeFilter = null
-                                    sortKey = SortKey.CREATED
-                                    ascending = false
-                                },
-                            ) { Text(AppStrings.resetFilter, color = DestinyTheme.accent, fontSize = 12.sp) }
-                        }
                     }
-                }
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                if (sorted.isEmpty()) {
-                    item {
-                        EmptyState(
-                            searching = q.isNotBlank(),
-                            group = groupFilter,
-                            onAdd = onAdd,
-                        )
-                    }
-                }
-                items(sorted, key = { it.id }) { profile ->
-                    ProfileRow(
-                        profile = profile,
-                        onClick = { onOpen(profile) },
-                        onDelete = { pendingDelete = profile },
-                    )
-                }
-            }
-        }
-        }
-        if (showMenu) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = { showMenu = false }),
-                contentAlignment = Alignment.TopEnd,
-            ) {
-                Column(
-                    modifier = Modifier
-                        .padding(top = 56.dp, end = 8.dp)
-                        .width(210.dp)
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(DestinyTheme.card)
-                        .border(1.dp, DestinyTheme.line, RoundedCornerShape(12.dp))
-                        .padding(4.dp),
-                ) {
-                    MenuAction(FeatherIcons.Upload, AppStrings.exportBackup) {
-                        showMenu = false
-                        exportMsg = ""
-                        showExport = true
-                    }
-                    MenuAction(FeatherIcons.Download, AppStrings.importBackup) {
-                        showMenu = false
-                        importMsg = ""
-                        showImport = true
-                    }
-                    MenuAction(FeatherIcons.Share2, AppStrings.shareLink) {
-                        showMenu = false
-                        shareMsg = ""
-                        shareQr.value = null
-                        showShare = true
-                    }
-                    MenuAction(FeatherIcons.Link, AppStrings.importLink) {
-                        showMenu = false
-                        linkImportMsg = ""
-                        showLinkImport = true
-                    }
-                    MenuAction(FeatherIcons.BookOpen, AppStrings.bookshelf) {
-                        showMenu = false
-                        onOpenBooks()
-                    }
-                    MenuAction(FeatherIcons.Settings, AppStrings.settings) {
-                        showMenu = false
-                        onOpenSettings()
-                    }
-                    MenuAction(FeatherIcons.Aperture, AppStrings.about) {
-                        showMenu = false
-                        onOpenAbout()
-                    }
-                }
+                },
+            )
+            GroupTabRow(current = group, onSelect = onGroupChange)
+            key(group, archiveReset) {
+                ArchiveContent(
+                    profiles = profiles,
+                    group = group,
+                    onAdd = onAdd,
+                    onOpen = onOpen,
+                    onDelete = { pendingDelete = it },
+                    onOpenLiuyao = onOpenLiuyao,
+                    onOpenXiaoLiuRen = onOpenXiaoLiuRen,
+                    onOpenMeiHua = onOpenMeiHua,
+                    onOpenQimen = onOpenQimen,
+                )
             }
         }
     }
@@ -648,128 +520,183 @@ private fun ImportDialog(
     )
 }
 
-/** 快捷入口：统一压成一行小 chip，小屏也能横滑看到全部。 */
 @Composable
-private fun QuickTools(
+private fun ArchiveContent(
+    profiles: List<Profile>,
     group: String,
     onAdd: () -> Unit,
+    onOpen: (Profile) -> Unit,
+    onDelete: (Profile) -> Unit,
     onOpenLiuyao: () -> Unit,
     onOpenXiaoLiuRen: () -> Unit,
     onOpenMeiHua: () -> Unit,
     onOpenQimen: () -> Unit,
-    onOpenYangZhai: () -> Unit,
 ) {
-    Text(
-        text = AppStrings.quickTools,
-        color = DestinyTheme.muted,
-        fontSize = 11.sp,
-        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp),
-    )
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    val isDivination = group == CaseType.DIVINATION_GROUP
+    var query by rememberSaveable { mutableStateOf("") }
+    var typeFilter by rememberSaveable { mutableStateOf<String?>(null) }
+    var sortKey by rememberSaveable { mutableStateOf(SortKey.CREATED) }
+    var ascending by rememberSaveable { mutableStateOf(false) }
+    val groupProfiles = remember(profiles, group) { profiles.filter { CaseType.groupOf(it.caseType) == group } }
+    val counts = remember(groupProfiles) { groupProfiles.groupingBy { it.caseType }.eachCount() }
+    val term = query.trim()
+    val language = AppStrings.language
+    val sorted = remember(groupProfiles, term, typeFilter, sortKey, ascending, language) {
+        val filtered = groupProfiles.filter { profile ->
+            (typeFilter == null || profile.caseType == typeFilter) &&
+                (term.isBlank() || profile.matchesArchiveSearch(term))
+        }
+        val comparator = when (sortKey) {
+            SortKey.CREATED -> compareBy<Profile> { it.createdAt }.thenBy { it.id }
+            SortKey.NAME -> compareBy<Profile> { it.name }.thenBy { it.id }
+            SortKey.BIRTH -> compareBy<Profile> { birthSortValue(it) }.thenBy { it.id }
+        }
+        filtered.sortedWith(if (ascending) comparator else comparator.reversed())
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        when (group) {
-            SanCai.TIAN -> {
-                QuickTool(FeatherIcons.Plus, AppStrings.newLifeCase, primary = true, onClick = onAdd)
-                QuickTool(
-                    FeatherIcons.Grid,
-                    AppStrings.caseTypeLabel(CaseType.QIMEN),
-                    onClick = onOpenQimen,
+        if (isDivination) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ArchiveHeading(AppStrings.t("new_divination"))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CastingTile(FeatherIcons.Hexagon, CaseType.LIUYAO, Modifier.weight(1f), onOpenLiuyao)
+                        CastingTile(FeatherIcons.Compass, CaseType.XIAOLIUREN, Modifier.weight(1f), onOpenXiaoLiuRen)
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        CastingTile(FeatherIcons.Aperture, CaseType.MEIHUA, Modifier.weight(1f), onOpenMeiHua)
+                        CastingTile(FeatherIcons.Grid, CaseType.QIMEN, Modifier.weight(1f), onOpenQimen)
+                    }
+                }
+            }
+        }
+        item {
+            Column(
+                modifier = Modifier.padding(top = if (isDivination) 12.dp else 0.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        ArchiveHeading(AppStrings.t(if (isDivination) "divination_records" else "life_records"))
+                        Text(
+                            if (term.isNotEmpty() || typeFilter != null) {
+                                "${AppStrings.match} ${sorted.size} / ${groupProfiles.size}"
+                            } else {
+                                AppStrings.totalArchives(groupProfiles.size)
+                            },
+                            color = DestinyTheme.muted,
+                            fontSize = 12.sp,
+                        )
+                    }
+                    if (!isDivination) {
+                        Button(onClick = onAdd) { Text(AppStrings.newLifeCase) }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    SearchBar(
+                        query = query,
+                        onQueryChange = { query = it },
+                        placeholder = if (isDivination) AppStrings.t("divination_search_hint") else AppStrings.searchHint,
+                        modifier = Modifier.weight(1f),
+                    )
+                    SortButton(
+                        current = sortKey,
+                        ascending = ascending,
+                        isDivination = isDivination,
+                        onSelect = { key ->
+                            if (sortKey == key) {
+                                ascending = !ascending
+                            } else {
+                                sortKey = key
+                                ascending = key == SortKey.NAME
+                            }
+                        },
+                    )
+                }
+                if (isDivination) {
+                    TypeFilterRow(
+                        current = typeFilter,
+                        types = CaseType.DIVINATION_TYPES,
+                        counts = counts,
+                        total = groupProfiles.size,
+                        onSelect = { typeFilter = it },
+                    )
+                }
+
+            }
+        }
+        if (sorted.isEmpty()) {
+            item {
+                EmptyState(
+                    title = if (term.isNotEmpty() || typeFilter != null) {
+                        AppStrings.noMatch
+                    } else {
+                        AppStrings.t(if (isDivination) "no_divination_records" else "no_life_records")
+                    },
+                    hint = when {
+                        term.isNotEmpty() || typeFilter != null -> null
+                        isDivination -> AppStrings.emptyDivination
+                        else -> AppStrings.emptyLife
+                    },
+                    onReset = if (term.isNotEmpty() || typeFilter != null) {
+                        {
+                            query = ""
+                            typeFilter = null
+                        }
+                    } else null,
                 )
             }
-
-            SanCai.REN -> {
-                QuickTool(
-                    FeatherIcons.Hexagon,
-                    AppStrings.caseTypeLabel(CaseType.LIUYAO),
-                    onClick = onOpenLiuyao,
-                )
-                QuickTool(
-                    FeatherIcons.Compass,
-                    AppStrings.caseTypeLabel(CaseType.XIAOLIUREN),
-                    onClick = onOpenXiaoLiuRen,
-                )
-                QuickTool(
-                    FeatherIcons.Aperture,
-                    AppStrings.caseTypeLabel(CaseType.MEIHUA),
-                    onClick = onOpenMeiHua,
-                )
+        }
+        items(sorted, key = { it.id }) { profile ->
+            if (isDivination) {
+                DivinationRow(profile, onClick = { onOpen(profile) }, onDelete = { onDelete(profile) })
+            } else {
+                ProfileRow(profile, onClick = { onOpen(profile) }, onDelete = { onDelete(profile) })
             }
-
-            SanCai.DI -> QuickTool(FeatherIcons.Star, AppStrings.yangzhai, onClick = onOpenYangZhai)
         }
     }
 }
 
+private fun Profile.matchesArchiveSearch(term: String): Boolean =
+    listOf(name, birthday, solarDateDisplay, baziSummary, note, groupName, AppStrings.caseTypeLabel(caseType))
+        .any { it.contains(term, ignoreCase = true) } ||
+        (caseType != CaseType.BAZI &&
+            (divinationQuestion().contains(term, ignoreCase = true) ||
+                divinationResult().contains(term, ignoreCase = true)))
+
 @Composable
-private fun QuickTool(
-    icon: ImageVector,
-    title: String,
-    primary: Boolean = false,
-    onClick: () -> Unit,
-) {
-    val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
-    Column(
-        modifier = Modifier
-            .width(84.dp)
-            .clip(shape)
-            .background(if (primary) theme.accent else theme.card)
-            .border(1.dp, if (primary) theme.accent else theme.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (primary) Color.White else theme.accent,
-            modifier = Modifier.size(16.dp),
-        )
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = title,
-            color = if (primary) Color.White else theme.ink,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1,
-        )
-    }
+private fun ArchiveHeading(title: String) {
+    Text(title, color = DestinyTheme.ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
 }
 
 @Composable
-private fun FilterToggle(active: Boolean, onClick: () -> Unit) {
-    val theme = DestinyTheme
-    val shape = RoundedCornerShape(10.dp)
-    Box(
-        modifier = Modifier
-            .clip(shape)
-            .background(if (active) theme.accent.copy(alpha = 0.14f) else theme.panel)
-            .border(1.dp, if (active) theme.accent else theme.line, shape)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        contentAlignment = Alignment.Center,
+private fun CastingTile(icon: ImageVector, type: String, modifier: Modifier, onClick: () -> Unit) {
+    DestinyCard(
+        modifier = modifier.clickable(onClick = onClick, role = Role.Button),
+        shape = RoundedCornerShape(12.dp),
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+        ) {
+            Icon(icon, contentDescription = null, tint = DestinyTheme.accent, modifier = Modifier.size(19.dp))
             Text(
-                text = AppStrings.filter,
-                color = if (active) theme.accent else theme.ink,
-                fontSize = 12.sp,
-                fontWeight = FontWeight.Medium,
+                AppStrings.caseTypeLabel(type),
+                color = DestinyTheme.ink,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
             )
-            if (active) {
-                Spacer(Modifier.width(5.dp))
-                Box(
-                    Modifier
-                        .size(5.dp)
-                        .clip(CircleShape)
-                        .background(theme.accent),
-                )
-            }
         }
     }
 }
@@ -791,13 +718,18 @@ private fun MenuAction(icon: ImageVector, text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
+private fun SearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    modifier: Modifier = Modifier,
+) {
     val theme = DestinyTheme
     DestinyInputField(
         value = query,
         onValueChange = onQueryChange,
-        modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
-        placeholder = AppStrings.searchHint,
+        modifier = modifier,
+        placeholder = placeholder,
         imeAction = ImeAction.Search,
         leadingIcon = {
             Icon(
@@ -811,7 +743,7 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
             {
                 Icon(
                     imageVector = FeatherIcons.X,
-                    contentDescription = "清除",
+                    contentDescription = AppStrings.t("clear"),
                     tint = theme.muted,
                     modifier = Modifier
                         .size(16.dp)
@@ -825,50 +757,34 @@ private fun SearchBar(query: String, onQueryChange: (String) -> Unit) {
 }
 
 @Composable
-private fun GroupTabRow(
-    current: String,
-    counts: Map<String, Int>,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
+private fun GroupTabRow(current: String, onSelect: (String) -> Unit) {
     val theme = DestinyTheme
-    Row(modifier = modifier.fillMaxWidth()) {
-        val groups = SanCai.ALL
-        groups.forEach { group ->
-            val active = current == group
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { onSelect(group) }
-                    .padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-            ) {
-                Text(
-                    "${sanCaiLabel(group)} ${counts[group] ?: 0}",
-                    color = if (active) theme.accent else theme.muted,
-                    fontSize = 14.sp,
-                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
-                )
-                Spacer(modifier = Modifier.height(6.dp))
+    val shape = RoundedCornerShape(12.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            .background(theme.panel, shape).padding(4.dp).selectableGroup(),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        listOf(CaseType.DIVINATION_GROUP to AppStrings.divination, CaseType.LIFE to AppStrings.lifeCase)
+            .forEach { (group, label) ->
+                val selected = group == current
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth(0.42f)
-                        .height(2.dp)
-                        .clip(RoundedCornerShape(1.dp))
-                        .background(if (active) theme.accent else Color.Transparent),
-                )
+                    modifier = Modifier.weight(1f)
+                        .clip(shape)
+                        .background(if (selected) theme.card else Color.Transparent)
+                        .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(group) })
+                        .padding(vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        label,
+                        color = if (selected) theme.accent else theme.muted,
+                        fontSize = 14.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                    )
+                }
             }
-        }
     }
-}
-
-@Composable
-private fun sanCaiLabel(group: String): String = when (group) {
-    SanCai.TIAN -> AppStrings.sancaiTian
-    SanCai.REN -> AppStrings.sancaiRen
-    SanCai.DI -> AppStrings.sancaiDi
-    else -> group
 }
 
 @Composable
@@ -877,6 +793,7 @@ private fun TypeFilterRow(
     current: String?,
     types: List<String>,
     counts: Map<String, Int>,
+    total: Int,
     onSelect: (String?) -> Unit,
 ) {
     Row(
@@ -887,7 +804,7 @@ private fun TypeFilterRow(
         options.forEach { type ->
             val label = if (type == null) AppStrings.all else AppStrings.caseTypeLabel(type)
             val active = type == current
-            val count = if (type == null) counts.values.sum() else (counts[type] ?: 0)
+            val count = if (type == null) total else (counts[type] ?: 0)
             DestinyChip(
                 text = "$label $count",
                 selected = active,
@@ -901,28 +818,29 @@ private fun TypeFilterRow(
 private fun SortButton(
     current: SortKey,
     ascending: Boolean,
+    isDivination: Boolean,
     onSelect: (SortKey) -> Unit,
 ) {
     val theme = DestinyTheme
     var expanded by remember { mutableStateOf(false) }
     Box {
-        OutlinedButton(onClick = { expanded = true }) {
-            Text(
-                "${AppStrings.sort} · ${AppStrings.t(current.labelKey)} ${if (ascending) "↑" else "↓"}",
-                color = theme.muted,
-                fontSize = 12.sp,
-            )
-        }
+        TipIconButton(
+            icon = FeatherIcons.Sliders,
+            contentDescription = AppStrings.sort,
+            onClick = { expanded = true },
+            tint = if (current != SortKey.CREATED || ascending) theme.accent else theme.muted,
+        )
         DropdownMenu(
             expanded = expanded,
             onDismissRequest = { expanded = false },
             containerColor = theme.card,
         ) {
-            SortKey.entries.forEach { key ->
+            SortKey.entries.filter { !isDivination || it != SortKey.BIRTH }.forEach { key ->
+                val label = AppStrings.t(if (isDivination && key == SortKey.CREATED) "sort_saved" else key.labelKey)
                 DropdownMenuItem(
                     text = {
                         Text(
-                            AppStrings.t(key.labelKey),
+                            if (key == current) "$label ${if (ascending) "↑" else "↓"}" else label,
                             color = if (key == current) theme.accent else theme.ink,
                             fontSize = 13.sp,
                         )
@@ -938,55 +856,84 @@ private fun SortButton(
 }
 
 @Composable
-private fun EmptyState(
-    searching: Boolean,
-    group: String,
-    onAdd: () -> Unit,
-) {
-    val theme = DestinyTheme
-    Column(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 56.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Icon(
-            imageVector = if (searching) FeatherIcons.Search else FeatherIcons.Plus,
-            contentDescription = null,
-            tint = theme.muted,
-            modifier = Modifier.size(32.dp),
-        )
-        Spacer(modifier = Modifier.height(14.dp))
-        Text(
-            if (searching) AppStrings.noMatch else AppStrings.noArchives,
-            color = theme.ink,
-            fontSize = 15.sp,
-            fontWeight = FontWeight.SemiBold,
-        )
-        if (!searching) {
-            Spacer(modifier = Modifier.height(6.dp))
-            Text(
-                when (group) {
-                    SanCai.REN -> AppStrings.emptyLife
-                    SanCai.TIAN -> AppStrings.emptyDivination
-                    else -> AppStrings.emptyDi
-                },
-                color = theme.muted,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 32.dp),
-            )
-            if (group == SanCai.REN) {
-                Spacer(modifier = Modifier.height(18.dp))
-                Button(onClick = onAdd) { Text(AppStrings.newLifeCase, fontSize = 13.sp) }
+private fun EmptyState(title: String, hint: String?, onReset: (() -> Unit)?) {
+    DestinyCard(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 22.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            if (hint != null) Text(hint, color = DestinyTheme.muted, fontSize = 13.sp)
+            if (onReset != null) {
+                TextButton(onClick = onReset) { Text(AppStrings.resetFilter) }
             }
         }
     }
 }
 
-/** 长占问保留首尾、中间省略，避免标题行被挤爆。 */
-private fun middleEllipsis(text: String, max: Int = 22): String {
-    if (text.length <= max) return text
-    val head = (max - 1) / 2
-    val tail = max - 1 - head
-    return text.take(head) + "…" + text.takeLast(tail)
+@Composable
+private fun DivinationRow(profile: Profile, onClick: () -> Unit, onDelete: () -> Unit) {
+    val theme = DestinyTheme
+    val type = AppStrings.caseTypeLabel(profile.caseType)
+    val result = remember(profile) { profile.divinationResult() }
+    val question = remember(profile) { profile.divinationQuestion().trim() }
+    val title = profile.name.trim().ifBlank { question.ifBlank { type } }
+    val detail = listOf(question, result).filter { it.isNotBlank() && it != title }.distinct()
+    val savedAt = remember(profile.createdAt) {
+        profile.createdAt.takeIf { it > 0 }?.let {
+            val dateTime = Instant.fromEpochMilliseconds(it).toLocalDateTime(TimeZone.currentSystemDefault())
+            "${dateTime.date} ${dateTime.hour.toString().padStart(2, '0')}:${dateTime.minute.toString().padStart(2, '0')}"
+        }
+    }
+    val shape = RoundedCornerShape(16.dp)
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(shape).background(theme.card)
+            .border(1.dp, theme.line, shape).clickable(onClick = onClick, role = Role.Button)
+            .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                listOfNotNull(type, savedAt).joinToString("  ·  "),
+                color = theme.accent,
+                fontSize = 12.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                title,
+                color = theme.ink,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+            detail.forEach {
+                Text(it, color = theme.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        RecordActions(onDelete = onDelete)
+    }
+}
+
+@Composable
+private fun RecordActions(onDelete: () -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    Box {
+        TipIconButton(
+            icon = FeatherIcons.MoreVertical,
+            contentDescription = AppStrings.t("record_actions"),
+            tint = DestinyTheme.muted,
+            onClick = { expanded = true },
+        )
+        DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }, containerColor = DestinyTheme.card) {
+            MenuAction(FeatherIcons.Trash2, AppStrings.delete) {
+                expanded = false
+                onDelete()
+            }
+        }
+    }
 }
 
 @Composable
@@ -1025,7 +972,7 @@ private fun ProfileRow(
         Column(modifier = Modifier.weight(1f)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    middleEllipsis(profile.name.ifBlank { AppStrings.unnamed }),
+                    profile.name.ifBlank { AppStrings.unnamed },
                     color = theme.ink,
                     fontSize = 15.sp,
                     fontWeight = FontWeight.SemiBold,
@@ -1049,22 +996,7 @@ private fun ProfileRow(
                             .padding(horizontal = 5.dp, vertical = 1.dp),
                     )
                 }
-                if (profile.caseType != CaseType.BAZI) {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        AppStrings.caseTypeLabel(profile.caseType),
-                        color = theme.accent,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(theme.accent.copy(alpha = 0.10f))
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
-                    )
-                }
-                if (profile.caseType == CaseType.BAZI &&
-                    profile.groupName.isNotBlank() && profile.groupName != "默认"
-                ) {
+                if (profile.groupName.isNotBlank() && profile.groupName != "默认") {
                     Spacer(modifier = Modifier.width(6.dp))
                     Text("· ${profile.groupName}", color = theme.muted, fontSize = 11.sp)
                 }
@@ -1087,21 +1019,7 @@ private fun ProfileRow(
                 )
             }
         }
-        @OptIn(ExperimentalMaterial3Api::class)
-        TooltipBox(
-            positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Above),
-            tooltip = { PlainTooltip { Text(AppStrings.delete) } },
-            state = rememberTooltipState(),
-        ) {
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = FeatherIcons.Trash2,
-                    contentDescription = AppStrings.delete,
-                    tint = theme.danger,
-                    modifier = Modifier.size(18.dp),
-                )
-            }
-        }
+        RecordActions(onDelete = onDelete)
     }
 }
 
