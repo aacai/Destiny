@@ -28,6 +28,7 @@ import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -168,25 +169,20 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
     var plate by remember { mutableStateOf(PlateKind.Zhuan) }
     var boundary by remember { mutableStateOf(DayBoundary.Hour23) }
     var question by remember { mutableStateOf("") }
-    var snapshot by remember { mutableStateOf(seed) }
     var year by remember { mutableIntStateOf(seed.year) }
-    @Suppress("DEPRECATION")
-    var month by remember { mutableIntStateOf(seed.monthNumber) }
+    var month by remember { mutableIntStateOf(seed.month.number) }
     var day by remember { mutableIntStateOf(seed.day) }
     var hour by remember { mutableIntStateOf(seed.hour) }
     var minute by remember { mutableIntStateOf(seed.minute) }
     var selected by remember { mutableStateOf<Palace?>(null) }
     var showRule by remember { mutableStateOf(false) }
 
-    val whenYear = if (mode == TimeMode.Now) snapshot.year else year
-    @Suppress("DEPRECATION")
-    val whenMonth = if (mode == TimeMode.Now) snapshot.monthNumber else month
-    val whenDay = if (mode == TimeMode.Now) snapshot.day else day
-    val whenHour = if (mode == TimeMode.Now) snapshot.hour else hour
-    val whenMinute = if (mode == TimeMode.Now) snapshot.minute else minute
-    val casted = runCatching {
-        cast(whenYear, whenMonth, whenDay, whenHour, whenMinute, plate, boundary)
-    }
+    var result by remember { mutableStateOf<QimenChart?>(null) }
+    var castTime by remember { mutableStateOf(seed) }
+    var castError by remember { mutableStateOf(false) }
+    val chart = result
+    val inputScroll = rememberScrollState()
+    val resultScroll = key(chart != null) { rememberScrollState() }
 
     Column(
         modifier = Modifier
@@ -207,7 +203,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onBack)
+                    .clickable { if (chart == null) onBack() else result = null }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Text(
@@ -233,78 +229,93 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (chart == null) inputScroll else resultScroll)
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 10.dp),
         ) {
-        Spacer(modifier = Modifier.height(4.dp))
-        SectionCard(QimenStrings.question) {
-            BasicTextField(
-                value = question,
-                onValueChange = { question = it },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 15.sp, color = QimenTheme.ink),
-                cursorBrush = SolidColor(QimenTheme.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(QimenTheme.panel)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                decorationBox = { inner ->
-                    Box {
-                        if (question.isEmpty()) {
-                            Text("所问之事（可留空）", color = QimenTheme.muted, fontSize = 14.sp)
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        SectionCard("起局") {
-            SegmentedControl(
-                options = TimeMode.entries.map { it.label },
-                selectedIndex = mode.ordinal,
-                onSelect = { index ->
-                    val next = TimeMode.entries[index]
-                    if (next == TimeMode.Now) snapshot = deviceNow()
-                    mode = next
-                },
-            )
-            if (mode == TimeMode.Pick) {
-                Spacer(modifier = Modifier.height(10.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Stepper("年", year, 1900, 2100) {
-                        year = it
-                        day = day.coerceAtMost(daysInMonth(it, month))
-                    }
-                    Stepper("月", month, 1, 12) {
-                        month = it
-                        day = day.coerceAtMost(daysInMonth(year, it))
-                    }
-                    Stepper("日", day, 1, daysInMonth(year, month)) { day = it }
-                    Stepper("时", hour, 0, 23) { hour = it }
-                    Stepper("分", minute, 0, 59) { minute = it }
+            if (chart == null) {
+                Spacer(modifier = Modifier.height(4.dp))
+                SectionCard(QimenStrings.question) {
+                    BasicTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        singleLine = true,
+                        textStyle = TextStyle(fontSize = 15.sp, color = QimenTheme.ink),
+                        cursorBrush = SolidColor(QimenTheme.accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(QimenTheme.panel)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        decorationBox = { inner ->
+                            Box {
+                                if (question.isEmpty()) {
+                                    Text("所问之事（可留空）", color = QimenTheme.muted, fontSize = 14.sp)
+                                }
+                                inner()
+                            }
+                        },
+                    )
                 }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            SegmentedControl(
-                options = listOf("转盘", "飞盘"),
-                selectedIndex = if (plate == PlateKind.Zhuan) 0 else 1,
-                onSelect = { plate = if (it == 0) PlateKind.Zhuan else PlateKind.Fei },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            SegmentedControl(
-                options = listOf("日界 23:00", "日界 00:00"),
-                selectedIndex = if (boundary == DayBoundary.Hour23) 0 else 1,
-                onSelect = { boundary = if (it == 0) DayBoundary.Hour23 else DayBoundary.Midnight },
-            )
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
-        casted.fold(
-            onSuccess = { chart ->
+                Spacer(modifier = Modifier.height(12.dp))
+                SectionCard("起局") {
+                    SegmentedControl(
+                        options = TimeMode.entries.map { it.label },
+                        selectedIndex = mode.ordinal,
+                        onSelect = { mode = TimeMode.entries[it] },
+                    )
+                    if (mode == TimeMode.Pick) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Stepper("年", year, 1900, 2100) {
+                                year = it
+                                day = day.coerceAtMost(daysInMonth(it, month))
+                            }
+                            Stepper("月", month, 1, 12) {
+                                month = it
+                                day = day.coerceAtMost(daysInMonth(year, it))
+                            }
+                            Stepper("日", day, 1, daysInMonth(year, month)) { day = it }
+                            Stepper("时", hour, 0, 23) { hour = it }
+                            Stepper("分", minute, 0, 59) { minute = it }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("转盘", "飞盘"),
+                        selectedIndex = if (plate == PlateKind.Zhuan) 0 else 1,
+                        onSelect = { plate = if (it == 0) PlateKind.Zhuan else PlateKind.Fei },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    SegmentedControl(
+                        options = listOf("日界 23:00", "日界 00:00"),
+                        selectedIndex = if (boundary == DayBoundary.Hour23) 0 else 1,
+                        onSelect = { boundary = if (it == 0) DayBoundary.Hour23 else DayBoundary.Midnight },
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = {
+                    val casted = runCatching {
+                        val time = if (mode == TimeMode.Now) {
+                            deviceNow()
+                        } else {
+                            LocalDateTime(year, month, day, hour, minute)
+                        }
+                        cast(time.year, time.month.number, time.day, time.hour, time.minute, plate, boundary)
+                            .also { castTime = time }
+                    }
+                    castError = casted.isFailure
+                    selected = null
+                    result = casted.getOrNull()
+                }) {
+                    Text("起局")
+                }
+                if (castError) {
+                    Text("这个时间排不出来，请调整后重试", color = QimenTheme.unlucky, fontSize = 13.sp)
+                }
+            } else {
                 if (question.isNotBlank()) {
                     Text(question, color = QimenTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(modifier = Modifier.height(8.dp))
@@ -333,8 +344,8 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
                             note = summary,
                             groupName = "奇门",
                             mode = mode.name, question = question,
-                            year = whenYear, month = whenMonth, day = whenDay,
-                            hour = whenHour, minute = whenMinute,
+                            year = castTime.year, month = castTime.month.number, day = castTime.day,
+                            hour = castTime.hour, minute = castTime.minute,
                             plate = plate.name, boundary = boundary.name,
                             solarText = chart.solarText, pillarText = chart.pillarText,
                             yuanText = chart.yuanText, dunText = chart.dunText,
@@ -343,21 +354,8 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
                 }) {
                     Text(QimenStrings.saveJu, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
-            },
-            onFailure = { error ->
-                Text(
-                    "这个时间排不出来",
-                    color = QimenTheme.unlucky,
-                    fontSize = 13.sp,
-                )
-                val detail = error.message?.takeIf { it.isNotBlank() && !it.startsWith("index", ignoreCase = true) }
-                if (detail != null) {
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(detail, color = QimenTheme.muted, fontSize = 11.sp)
-                }
-            },
-        )
-        Spacer(modifier = Modifier.height(16.dp))
+            }
+            Spacer(modifier = Modifier.height(16.dp))
         } // scroll body
     }
 

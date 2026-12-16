@@ -33,6 +33,7 @@ object AppStrings {
         "basic_info" to "基本信息",
         "archive" to "档案",
         "home_title" to "排盘",
+        "dock_home" to "首页",
         "new_divination" to "开始起卦",
         "divination_records" to "卜卦记录",
         "life_records" to "命例档案",
@@ -46,6 +47,7 @@ object AppStrings {
         "share_link" to "分享到链接",
         "import_link" to "从链接导入",
         "about" to "关于",
+        "about_description" to "传统命理与占卜工具。支持八字、紫微斗数、七政四余及多种起卦方式，可离线排盘、保存卦例与批注。",
         "bookshelf" to "书架",
         "continue_reading" to "继续阅读",
         "chapter_short" to "第 %1 章",
@@ -135,19 +137,6 @@ object AppStrings {
         "sort_saved" to "保存时间",
         "sort_name" to "名字",
         "sort_birth" to "生日",
-        "about_tagline" to "八字、紫微、七政与四路卜卦，离线排盘与批注工具。",
-        "about_features" to "功能",
-        "about_feature_life" to "命例：八字、紫微、七政排盘，支持批注与图片。",
-        "about_feature_divination" to "卜卦：六爻、小六壬、梅花易数、奇门遁甲，保存卦例并复盘。",
-        "about_feature_books" to "书架：古籍原文阅读。",
-        "about_feature_backup" to "备份：本地存储，支持导出、导入与链接分享。",
-        "about_project" to "项目",
-        "about_repo" to "代码仓库",
-        "about_platforms" to "支持 Android、iOS、桌面与网页。",
-        "about_privacy" to "隐私",
-        "about_privacy_text" to "档案与批注保存在本机。分享链接由临时文件服务生成，链接有效期由服务方决定。",
-        "about_disclaimer" to "免责声明",
-        "about_disclaimer_text" to "排盘结果仅供传统文化研究与娱乐参考，不构成任何决策依据。",
     )
 
     private val en = mapOf(
@@ -169,6 +158,7 @@ object AppStrings {
         "basic_info" to "Basic Info",
         "archive" to "Archive",
         "home_title" to "Charts",
+        "dock_home" to "Home",
         "new_divination" to "Cast a chart",
         "divination_records" to "Divination records",
         "life_records" to "Natal charts",
@@ -182,6 +172,7 @@ object AppStrings {
         "share_link" to "Share Link",
         "import_link" to "Import from Link",
         "about" to "About",
+        "about_description" to "A toolkit for traditional Chinese astrology and divination. Cast charts offline, save readings, and add notes.",
         "bookshelf" to "Bookshelf",
         "continue_reading" to "Continue reading",
         "chapter_short" to "Ch. %1",
@@ -271,19 +262,6 @@ object AppStrings {
         "sort_saved" to "Saved",
         "sort_name" to "Name",
         "sort_birth" to "Birth",
-        "about_tagline" to "Bazi, Zi Wei, Qizheng and four divination methods — offline charts with notes.",
-        "about_features" to "Features",
-        "about_feature_life" to "Natality: Bazi, Zi Wei and Qizheng charts with notes and images.",
-        "about_feature_divination" to "Divination: Liuyao, Xiao Liuren, Mei Hua and Qimen, with saved cases.",
-        "about_feature_books" to "Bookshelf: classical texts reader.",
-        "about_feature_backup" to "Backup: local storage with export, import and link sharing.",
-        "about_project" to "Project",
-        "about_repo" to "Repository",
-        "about_platforms" to "Available on Android, iOS, desktop and web.",
-        "about_privacy" to "Privacy",
-        "about_privacy_text" to "Archives and notes stay on this device. Share links use a temporary file service; expiry is set by the provider.",
-        "about_disclaimer" to "Disclaimer",
-        "about_disclaimer_text" to "Results are for cultural study and entertainment only, not decision-making advice.",
     )
 
     fun t(key: String): String =
@@ -347,19 +325,6 @@ object AppStrings {
     val confirmDelete: String @Composable get() = t("confirm_delete")
     fun deleteAsk(name: String): String = t("delete_ask").replace("%1", name)
     val sort: String @Composable get() = t("sort")
-    val aboutTagline: String @Composable get() = t("about_tagline")
-    val aboutFeatures: String @Composable get() = t("about_features")
-    val aboutFeatureLife: String @Composable get() = t("about_feature_life")
-    val aboutFeatureDivination: String @Composable get() = t("about_feature_divination")
-    val aboutFeatureBooks: String @Composable get() = t("about_feature_books")
-    val aboutFeatureBackup: String @Composable get() = t("about_feature_backup")
-    val aboutProject: String @Composable get() = t("about_project")
-    val aboutRepo: String @Composable get() = t("about_repo")
-    val aboutPlatforms: String @Composable get() = t("about_platforms")
-    val aboutPrivacy: String @Composable get() = t("about_privacy")
-    val aboutPrivacyText: String @Composable get() = t("about_privacy_text")
-    val aboutDisclaimer: String @Composable get() = t("about_disclaimer")
-    val aboutDisclaimerText: String @Composable get() = t("about_disclaimer_text")
     val continueReading: String @Composable get() = t("continue_reading")
     fun chapterShort(n: Int): String = t("chapter_short").replace("%1", n.toString())
     val cancel: String @Composable get() = t("cancel")

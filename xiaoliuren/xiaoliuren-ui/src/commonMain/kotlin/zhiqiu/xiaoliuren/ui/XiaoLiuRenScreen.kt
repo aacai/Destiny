@@ -31,6 +31,7 @@ import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -127,14 +128,18 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
     var solarDay by remember { mutableIntStateOf(solarParts.getOrElse(2) { 1 }) }
     var solarHour by remember { mutableIntStateOf(solarParts.getOrElse(3) { 12 }) }
     var solarMinute by remember { mutableIntStateOf(solarParts.getOrElse(4) { 0 }) }
-    // 「此刻」每次进入或点刷新都重新取设备时间
-    var snapshot by remember { mutableStateOf(now) }
     var showRule by remember { mutableStateOf(false) }
     var savedId by remember { mutableStateOf<String?>(null) }
 
     val reported = listOf(countMonth, countDay, countHour).map { reportedNumber(it) }
-    val chart = when (mode) {
-        TimeMode.NOW -> snapshot
+    var result by remember { mutableStateOf<XiaoLiuRenChart?>(null) }
+    var castError by remember { mutableStateOf(false) }
+    val chart = result
+    val inputScroll = rememberScrollState()
+    val resultScroll = key(chart != null) { rememberScrollState() }
+
+    fun castSelected() = when (mode) {
+        TimeMode.NOW -> castNow()
         TimeMode.SOLAR -> castFromSolar(solarYear, solarMonth, solarDay, solarHour, solarMinute)
         TimeMode.LUNAR -> cast(lunarMonth, lunarDay, branch, leap)
         TimeMode.COUNTS -> castCounts(reported[0], reported[1], reported[2])
@@ -160,7 +165,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier
                     .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onBack)
+                    .clickable { if (chart == null) onBack() else result = null }
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
             Spacer(modifier = Modifier.weight(1f))
@@ -181,254 +186,237 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (chart == null) inputScroll else resultScroll)
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 10.dp),
         ) {
-        Spacer(modifier = Modifier.height(4.dp))
+            if (chart == null) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-        SectionCard("占问") {
-            BasicTextField(
-                value = question,
-                onValueChange = { question = it },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 15.sp, color = XlrTheme.ink),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(XlrTheme.panel)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                decorationBox = { inner ->
-                    Box {
-                        if (question.isEmpty()) {
-                            Text("此行如何／何时有回音……（可留空）", color = XlrTheme.muted, fontSize = 14.sp)
-                        }
-                        inner()
-                    }
-                },
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SectionCard("起课方式") {
-            SegmentedControl(
-                options = TimeMode.entries.map { it.label },
-                selectedIndex = TimeMode.entries.indexOf(mode),
-                onSelect = { i ->
-                    val next = TimeMode.entries[i]
-                    if (next == TimeMode.NOW || next == TimeMode.SOLAR) {
-                        val fresh = castNow()
-                        val freshLunar = requireNotNull(fresh.lunar)
-                        snapshot = fresh
-                        lunarMonth = freshLunar.month
-                        lunarDay = freshLunar.day
-                        branch = freshLunar.hourBranchIndex
-                        leap = freshLunar.isLeapMonth
-                        val p = fresh.solarText.split(' ', '-', ':').mapNotNull { it.toIntOrNull() }
-                        solarYear = p.getOrElse(0) { solarYear }
-                        solarMonth = p.getOrElse(1) { solarMonth }
-                        solarDay = p.getOrElse(2) { solarDay }
-                        solarHour = p.getOrElse(3) { solarHour }
-                        solarMinute = p.getOrElse(4) { solarMinute }
-                    }
-                    // 切到报数时把当前课式的三数带过去，省得重填
-                    if (next == TimeMode.COUNTS) {
-                        countMonth = chart.monthCount.toString()
-                        countDay = chart.dayCount.toString()
-                        countHour = chart.hourCount.toString()
-                    }
-                    mode = next
-                },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-
-            when (mode) {
-                TimeMode.NOW -> {
-                    Text(snapshot.solarText, color = XlrTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(snapshot.castText, color = XlrTheme.muted, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text(
-                        "↻ 重新取此刻",
-                        color = XlrTheme.accent,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
+                SectionCard("占问") {
+                    BasicTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        singleLine = true,
+                        textStyle = TextStyle(fontSize = 15.sp, color = XlrTheme.ink),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable { snapshot = castNow() }
-                            .padding(horizontal = 6.dp, vertical = 2.dp),
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(XlrTheme.panel)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        decorationBox = { inner ->
+                            Box {
+                                if (question.isEmpty()) {
+                                    Text("此行如何／何时有回音……（可留空）", color = XlrTheme.muted, fontSize = 14.sp)
+                                }
+                                inner()
+                            }
+                        },
                     )
                 }
 
-                TimeMode.SOLAR -> {
-                    Text("选公历年月日时分，自动换算农历月日与时辰起课。", color = XlrTheme.muted, fontSize = 11.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FieldCaption("年")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Stepper(value = solarYear, range = 1900..2100, display = solarYear.toString()) { solarYear = it }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FieldCaption("月")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Stepper(value = solarMonth, range = 1..12, display = solarMonth.toString()) { solarMonth = it }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FieldCaption("日")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Stepper(value = solarDay, range = 1..31, display = solarDay.toString()) { solarDay = it }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    FieldCaption("时：分")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Box(modifier = Modifier.weight(1f)) {
-                            Stepper(value = solarHour, range = 0..23, display = solarHour.toString().padStart(2, '0')) { solarHour = it }
-                        }
-                        Box(modifier = Modifier.weight(1f)) {
-                            Stepper(value = solarMinute, range = 0..59, display = solarMinute.toString().padStart(2, '0')) { solarMinute = it }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Text("对应 ${chart.castText}", color = XlrTheme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                }
+                Spacer(modifier = Modifier.height(12.dp))
 
-                TimeMode.LUNAR -> {
-                    FieldCaption("农历月")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    ) {
-                        MONTH_LABELS.forEachIndexed { i, label ->
-                            Chip(label, selected = lunarMonth == i + 1) { lunarMonth = i + 1 }
-                        }
-                        Chip("闰", selected = leap) { leap = !leap }
-                    }
-                    Spacer(modifier = Modifier.height(12.dp))
-                    FieldCaption("农历日")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Stepper(value = lunarDay, range = 1..30, display = lunarDayLabel(lunarDay), onChange = { lunarDay = it })
-                    Spacer(modifier = Modifier.height(12.dp))
-                    FieldCaption("时辰")
-                    Spacer(modifier = Modifier.height(6.dp))
-                    EARTHLY_BRANCHES.chunked(6).forEachIndexed { rowIdx, names ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
-                            names.forEachIndexed { colIdx, name ->
-                                val idx = rowIdx * 6 + colIdx
-                                BranchChip(
-                                    name = name,
-                                    range = branchHourRange(idx),
-                                    selected = branch == idx,
-                                ) { branch = idx }
+                SectionCard("起课方式") {
+                    SegmentedControl(
+                        options = TimeMode.entries.map { it.label },
+                        selectedIndex = TimeMode.entries.indexOf(mode),
+                        onSelect = {
+                            mode = TimeMode.entries[it]
+                            castError = false
+                        },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    when (mode) {
+                        TimeMode.NOW -> Text("起课时取设备当前时间", color = XlrTheme.muted, fontSize = 13.sp)
+
+                        TimeMode.SOLAR -> {
+                            Text("选公历年月日时分，自动换算农历月日与时辰起课。", color = XlrTheme.muted, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FieldCaption("年")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Stepper(value = solarYear, range = 1900..2100, display = solarYear.toString()) { solarYear = it }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FieldCaption("月")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Stepper(value = solarMonth, range = 1..12, display = solarMonth.toString()) { solarMonth = it }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FieldCaption("日")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Stepper(value = solarDay, range = 1..31, display = solarDay.toString()) { solarDay = it }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            FieldCaption("时：分")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Stepper(value = solarHour, range = 0..23, display = solarHour.toString().padStart(2, '0')) { solarHour = it }
+                                }
+                                Box(modifier = Modifier.weight(1f)) {
+                                    Stepper(value = solarMinute, range = 0..59, display = solarMinute.toString().padStart(2, '0')) { solarMinute = it }
+                                }
                             }
                         }
+
+                        TimeMode.LUNAR -> {
+                            FieldCaption("农历月")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                MONTH_LABELS.forEachIndexed { i, label ->
+                                    Chip(label, selected = lunarMonth == i + 1) { lunarMonth = i + 1 }
+                                }
+                                Chip("闰", selected = leap) { leap = !leap }
+                            }
+                            Spacer(modifier = Modifier.height(12.dp))
+                            FieldCaption("农历日")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            Stepper(value = lunarDay, range = 1..30, display = lunarDayLabel(lunarDay), onChange = { lunarDay = it })
+                            Spacer(modifier = Modifier.height(12.dp))
+                            FieldCaption("时辰")
+                            Spacer(modifier = Modifier.height(6.dp))
+                            EARTHLY_BRANCHES.chunked(6).forEachIndexed { rowIdx, names ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = 6.dp),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                ) {
+                                    names.forEachIndexed { colIdx, name ->
+                                        val idx = rowIdx * 6 + colIdx
+                                        BranchChip(
+                                            name = name,
+                                            range = branchHourRange(idx),
+                                            selected = branch == idx,
+                                        ) { branch = idx }
+                                    }
+                                }
+                            }
+                        }
+
+                        TimeMode.COUNTS -> {
+                            Text("随口报三个数，依次作月、日、时之数；顺数掌诀，不问农历。", color = XlrTheme.muted, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                ReportedField("第一数", "月", countMonth) { countMonth = it }
+                                ReportedField("第二数", "日", countDay) { countDay = it }
+                                ReportedField("第三数", "时", countHour) { countHour = it }
+                            }
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                "所报 ${reported[0]}、${reported[1]}、${reported[2]}（1–$MAX_COUNT）",
+                                color = XlrTheme.muted,
+                                fontSize = 11.sp,
+                            )
+                        }
                     }
                 }
 
-                TimeMode.COUNTS -> {
-                    Text("随口报三个数，依次作月、日、时之数；顺数掌诀，不问农历。", color = XlrTheme.muted, fontSize = 11.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        ReportedField("第一数", "月", countMonth) { countMonth = it }
-                        ReportedField("第二数", "日", countDay) { countDay = it }
-                        ReportedField("第三数", "时", countHour) { countHour = it }
-                    }
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = {
+                    val casted = runCatching { castSelected() }
+                    castError = casted.isFailure
+                    if (casted.isSuccess) savedId = null
+                    result = casted.getOrNull()
+                }) {
+                    Text("起课")
+                }
+                if (castError) {
+                    Text("这个时间排不出来，请调整后重试", color = XlrTheme.muted, fontSize = 13.sp)
+                }
+            } else {
+                if (question.isNotBlank()) {
+                    Text("占问：$question", color = XlrTheme.ink, fontSize = 14.sp)
+                }
+                if (chart.solarText.isNotBlank()) {
+                    Meta(XiaoLiuRenStrings.solar, chart.solarText)
+                }
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SectionCard("左手掌诀") {
+                    HandBoard(chart = chart)
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
-                        "所报 ${reported[0]}、${reported[1]}、${reported[2]}（1–$MAX_COUNT）",
+                        "掌上 ①→⑥ 自大安顺时针一周：大安起数至月，月落宫数至日，日落宫数至时，只断最终落宫。",
                         color = XlrTheme.muted,
                         fontSize = 11.sp,
                     )
                 }
-            }
-        }
 
-        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-        SectionCard("左手掌诀") {
-            HandBoard(chart = chart)
-            Spacer(modifier = Modifier.height(8.dp))
-            Text(
-                "掌上 ①→⑥ 自大安顺时针一周：大安起数至月，月落宫数至日，日落宫数至时，只断最终落宫。",
-                color = XlrTheme.muted,
-                fontSize = 11.sp,
-            )
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        SectionCard("三步推演") {
-            chart.steps.forEachIndexed { i, step ->
-                if (i > 0) {
-                    HorizontalDivider(color = XlrTheme.line, thickness = 0.5.dp)
-                    Spacer(modifier = Modifier.height(8.dp))
+                SectionCard("三步推演") {
+                    chart.steps.forEachIndexed { i, step ->
+                        if (i > 0) {
+                            HorizontalDivider(color = XlrTheme.line, thickness = 0.5.dp)
+                            Spacer(modifier = Modifier.height(8.dp))
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(step.title, color = XlrTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(34.dp))
+                            Text(step.countText, color = XlrTheme.muted, fontSize = 13.sp, modifier = Modifier.width(84.dp))
+                            Text("自 ${step.start.label} 顺数 ${step.count}", color = XlrTheme.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                            Text("→ ${step.land.label}", color = XlrTheme.palaceColor(step.land.luck.auspicious), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
                 }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(step.title, color = XlrTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.width(34.dp))
-                    Text(step.countText, color = XlrTheme.muted, fontSize = 13.sp, modifier = Modifier.width(84.dp))
-                    Text("自 ${step.start.label} 顺数 ${step.count}", color = XlrTheme.muted, fontSize = 12.sp, modifier = Modifier.weight(1f))
-                    Text("→ ${step.land.label}", color = XlrTheme.palaceColor(step.land.luck.auspicious), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                VerdictCard(chart = chart)
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = {
+                    val id = savedId ?: newXlrId()
+                    val castTime = solarFields(chart.solarText)
+                    val summary = buildString {
+                        if (question.isNotBlank()) appendLine("【占问】${question.trim()}")
+                        appendLine("【课式】${chart.castText}")
+                        if (chart.solarText.isNotBlank()) appendLine("【公历】${chart.solarText}")
+                        appendLine("【三数】${chart.monthCount}・${chart.dayCount}・${chart.hourCount}")
+                        appendLine("【落宫】${chart.palace.label}（${chart.palace.luck.label}）")
+                        appendLine("【断曰】${chart.palace.poem.joinToString(" ")}")
+                    }
+                    onSave(
+                        XiaoLiuRenSave(
+                            id = id,
+                            name = question.trim().ifBlank { "小六壬·${chart.castText}" },
+                            note = summary,
+                            groupName = "小六壬",
+                            mode = mode.name,
+                            question = question,
+                            solarYear = castTime.getOrElse(0) { solarYear },
+                            solarMonth = castTime.getOrElse(1) { solarMonth },
+                            solarDay = castTime.getOrElse(2) { solarDay },
+                            solarHour = castTime.getOrElse(3) { solarHour },
+                            solarMinute = castTime.getOrElse(4) { solarMinute },
+                            lunarMonth = chart.lunar?.month ?: lunarMonth,
+                            lunarDay = chart.lunar?.day ?: lunarDay,
+                            hourBranchIndex = chart.lunar?.hourBranchIndex ?: branch,
+                            isLeapMonth = chart.lunar?.isLeapMonth ?: leap,
+                            countMonth = chart.monthCount,
+                            countDay = chart.dayCount,
+                            countHour = chart.hourCount,
+                            castText = chart.castText,
+                        ),
+                    )
+                    savedId = id
+                }) {
+                    Text(XiaoLiuRenStrings.saveCourse, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
+                Spacer(modifier = Modifier.height(24.dp))
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-
-        VerdictCard(chart = chart)
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = {
-            val id = savedId ?: newXlrId()
-            val castTime = solarFields(chart.solarText)
-            val summary = buildString {
-                if (question.isNotBlank()) appendLine("【占问】${question.trim()}")
-                appendLine("【课式】${chart.castText}")
-                if (chart.solarText.isNotBlank()) appendLine("【公历】${chart.solarText}")
-                appendLine("【三数】${chart.monthCount}・${chart.dayCount}・${chart.hourCount}")
-                appendLine("【落宫】${chart.palace.label}（${chart.palace.luck.label}）")
-                appendLine("【断曰】${chart.palace.poem.joinToString(" ")}")
-            }
-            onSave(
-                XiaoLiuRenSave(
-                    id = id,
-                    name = question.trim().ifBlank { "小六壬·${chart.castText}" },
-                    note = summary,
-                    groupName = "小六壬",
-                    mode = mode.name,
-                    question = question,
-                    solarYear = castTime.getOrElse(0) { solarYear },
-                    solarMonth = castTime.getOrElse(1) { solarMonth },
-                    solarDay = castTime.getOrElse(2) { solarDay },
-                    solarHour = castTime.getOrElse(3) { solarHour },
-                    solarMinute = castTime.getOrElse(4) { solarMinute },
-                    lunarMonth = lunarMonth,
-                    lunarDay = lunarDay,
-                    hourBranchIndex = branch,
-                    isLeapMonth = leap,
-                    countMonth = chart.monthCount,
-                    countDay = chart.dayCount,
-                    countHour = chart.hourCount,
-                    castText = chart.castText,
-                ),
-            )
-            savedId = id
-        }) {
-            Text(XiaoLiuRenStrings.saveCourse, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
         } // scroll body
     }
 
@@ -439,7 +427,7 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
 
 /** 取数来源、推演法则与六宫速查；文案与 core 的 castCounts／advanceFrom 同式。 */
 @Composable
-private fun RuleDialog(chart: XiaoLiuRenChart, onDismiss: () -> Unit) {
+private fun RuleDialog(chart: XiaoLiuRenChart?, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         modifier = Modifier.widthIn(max = 520.dp),
@@ -462,13 +450,15 @@ private fun RuleDialog(chart: XiaoLiuRenChart, onDismiss: () -> Unit) {
                     Bullet(XiaoLiuRenStrings.counts, XiaoLiuRenStrings.countsDesc)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text("时辰之数：子时为一，顺至亥时为十二，故辰时数五位。", color = XlrTheme.muted, fontSize = 12.sp)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        "本课 ${chart.castText} → 三数 ${chart.monthCount}・${chart.dayCount}・${chart.hourCount}",
-                        color = XlrTheme.accent,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                    )
+                    if (chart != null) {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Text(
+                            "本课 ${chart.castText} → 三数 ${chart.monthCount}・${chart.dayCount}・${chart.hourCount}",
+                            color = XlrTheme.accent,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
                 }
                 RuleSection("推演") {
                     Text(
@@ -483,7 +473,7 @@ private fun RuleDialog(chart: XiaoLiuRenChart, onDismiss: () -> Unit) {
                         fontSize = 12.sp,
                     )
                     Spacer(modifier = Modifier.height(8.dp))
-                    chart.steps.forEachIndexed { i, step ->
+                    chart?.steps?.forEachIndexed { i, step ->
                         Text(
                             "${i + 1}. ${step.start.label}起，数至${step.countText}（${step.count} 位）→ ${step.land.label}",
                             color = XlrTheme.muted,

@@ -148,13 +148,14 @@ fun YaoGlyph(
     width: Dp = 32.dp,
     /** 静爻也留出 ○/× 空位，起卦下拉里各选项爻画才对齐。卦盘上不留，世应紧挨爻画。 */
     reserveMark: Boolean = true,
+    height: Dp = 10.dp,
 ) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
         if (isYang) {
             Box(
                 modifier = Modifier
                     .width(width)
-                    .height(10.dp)
+                    .height(height)
                     .background(PanInk, RoundedCornerShape(2.dp)),
             )
         } else {
@@ -162,13 +163,13 @@ fun YaoGlyph(
                 Box(
                     modifier = Modifier
                         .width((width - 5.dp) / 2)
-                        .height(10.dp)
+                        .height(height)
                         .background(PanInk, RoundedCornerShape(2.dp)),
                 )
                 Box(
                     modifier = Modifier
                         .width((width - 5.dp) / 2)
-                        .height(10.dp)
+                        .height(height)
                         .background(PanInk, RoundedCornerShape(2.dp)),
                 )
             }

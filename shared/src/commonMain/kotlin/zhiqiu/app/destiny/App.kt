@@ -18,6 +18,7 @@ import zhiqiu.app.destiny.oinkcompat.MaterialThemeHost
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -28,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
@@ -35,9 +37,14 @@ import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.savedstate.read
+import compose.icons.FeatherIcons
+import compose.icons.feathericons.BookOpen
+import compose.icons.feathericons.Home
+import compose.icons.feathericons.Settings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -60,7 +67,7 @@ import zhiqiu.app.destiny.platform.TitleBarBandHeight
 import zhiqiu.app.destiny.sharing.BackupSharing
 import zhiqiu.app.destiny.sharing.FileIoClient
 import zhiqiu.app.destiny.sharing.createSharedHttpClient
-import zhiqiu.app.destiny.ui.AboutScreen
+import zhiqiu.app.destiny.ui.AboutDialog
 import zhiqiu.app.destiny.ui.AddProfileScreen
 import zhiqiu.app.destiny.ui.ChartPagerScreen
 import zhiqiu.app.destiny.ui.CaseEditScreen
@@ -79,6 +86,7 @@ import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.ThemeRevealOverlay
 import zhiqiu.app.destiny.ui.DockItem
 import zhiqiu.app.destiny.ui.GlassDock
+import zhiqiu.app.destiny.ui.GlassDockContentInset
 import zhiqiu.applewidgets.kmp.liquid.liquidBackdropSource
 import zhiqiu.applewidgets.kmp.liquid.rememberLiquidBackdrop
 
@@ -109,7 +117,6 @@ private object Routes {
     const val Reader = "reader/{bookId}"
     const val Liuyao = "liuyao"
     const val Yijing = "yijing"
-    const val About = "about"
     const val XiaoLiuRen = "xiaoliuren"
     const val MeiHua = "meihua"
     const val Qimen = "qimen"
@@ -123,7 +130,7 @@ private object Routes {
 }
 
 @Composable
-fun App() {
+fun App(aboutOpen: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) }) {
     var repository by remember { mutableStateOf<ProfileRepository?>(null) }
     var schemaError by remember { mutableStateOf(false) }
     var reloadKey by remember { mutableIntStateOf(0) }
@@ -145,7 +152,7 @@ fun App() {
     }
 
     if (repository != null) {
-        App(repository = repository!!)
+        App(repository = repository!!, aboutOpen = aboutOpen)
     }
 
     if (schemaError) {
@@ -179,6 +186,7 @@ fun App() {
 fun App(
     repository: ProfileRepository,
     themes: DestinyAppThemes = DestinyAppThemes.Default,
+    aboutOpen: MutableState<Boolean> = rememberSaveable { mutableStateOf(false) },
 ) {
     val scope = rememberCoroutineScope()
     val loadedProfiles: List<Profile>? by repository.observeAll().collectAsState(initial = null)
@@ -188,26 +196,14 @@ fun App(
     val navController = rememberNavController()
     val toastState = rememberOinkToastState()
     val dockBackdrop = rememberLiquidBackdrop()
-    val dockItems = remember {
-        listOf(
-            DockItem("home", "档案", "⌂"),
-            DockItem("tools", "工具", "⊞"),
-            DockItem("books", "书架", "▤"),
-            DockItem("settings", "设置", "⚙"),
-        )
-    }
-    var currentDock by remember { mutableStateOf("home") }
-    LaunchedEffect(Unit) {
-        navController.currentBackStackEntryFlow.collect { entry ->
-            currentDock = when (entry.destination.route) {
-                Routes.Books, Routes.Reader -> "books"
-                Routes.Settings, Routes.About -> "settings"
-                Routes.Liuyao, Routes.XiaoLiuRen, Routes.MeiHua,
-                Routes.Qimen, Routes.YangZhai, Routes.Yijing -> "tools"
-                else -> "home"
-            }
-        }
-    }
+    val dockItems = listOf(
+        DockItem(Routes.List, AppStrings.t("dock_home"), FeatherIcons.Home),
+        DockItem(Routes.Books, AppStrings.bookshelf, FeatherIcons.BookOpen),
+        DockItem(Routes.Settings, AppStrings.settings, FeatherIcons.Settings),
+    )
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route
+    val showDock = dockItems.any { it.route == currentRoute }
     // 存档后立刻跳详情时，observeAll 的 Flow 可能还没发新值，先用它兜底。
     var justSaved by remember { mutableStateOf<Profile?>(null) }
     var archiveGroup by rememberSaveable { mutableStateOf(CaseType.DIVINATION_GROUP) }
@@ -297,7 +293,9 @@ fun App(
             MaterialThemeHost(darkTheme = colorMode == DestinyColorMode.Dark) {
                 // 系统/手势返回键：逐层返回，已在主页则退出应用（不 pop 根页面）。
                 AppBackHandler(enabled = true) {
-                    if (navController.previousBackStackEntry != null) {
+                    if (aboutOpen.value) {
+                        aboutOpen.value = false
+                    } else if (navController.previousBackStackEntry != null) {
                         navController.popBackStack()
                     } else {
                         exitApp()
@@ -350,6 +348,7 @@ fun App(
                 ) {
                 composable(Routes.List) {
                     ProfileListScreen(
+                        bottomInset = GlassDockContentInset,
                         profiles = profiles,
                         group = archiveGroup,
                         onGroupChange = { archiveGroup = it },
@@ -373,14 +372,12 @@ fun App(
                         onOpenSettings = { navController.navigate(Routes.Settings) },
                         colorMode = colorMode,
                         onToggleColorMode = { origin -> requestThemeToggle(origin) },
-                        onOpenAbout = { navController.navigate(Routes.About) },
+                        onOpenAbout = { aboutOpen.value = true },
                     )
-                }
-                composable(Routes.About) {
-                    AboutScreen(onBack = { goBack() })
                 }
                 composable(Routes.Settings) {
                     SettingsScreen(
+                        bottomInset = GlassDockContentInset,
                         colorMode = colorMode,
                         onColorModeChange = { setColorMode(it) },
                         onBack = { goBack() },
@@ -534,6 +531,7 @@ fun App(
                 }
                 composable(Routes.Books) {
                     BookshelfScreen(
+                        bottomInset = GlassDockContentInset,
                         onBack = { goBack() },
                         onOpen = { bookId -> navController.navigate(Routes.reader(bookId)) },
                         readerStore = readerStore,
@@ -764,32 +762,24 @@ fun App(
                 toDark = revealToDark,
                 progress = revealProgress.value,
             )
-            GlassDock(
-                backdrop = dockBackdrop,
-                items = dockItems,
-                current = currentDock,
-                isLightTheme = colorMode == DestinyColorMode.Light,
-                visible = navController.currentBackStackEntry?.destination?.route in setOf(
-                    Routes.List, Routes.Books, Routes.Settings,
-                ),
-                onSelect = { key ->
-                    when (key) {
-                        "home", "tools" -> navController.navigate(Routes.List) {
-                            popUpTo(Routes.List) { inclusive = false }
-                            launchSingleTop = true
+            if (showDock) {
+                GlassDock(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    backdrop = dockBackdrop,
+                    items = dockItems,
+                    current = currentRoute,
+                    onSelect = { route ->
+                        if (route != currentRoute) {
+                            navController.navigate(route) {
+                                popUpTo(Routes.List)
+                                launchSingleTop = true
+                            }
                         }
-                        "books" -> navController.navigate(Routes.Books) {
-                            popUpTo(Routes.List) { inclusive = false }
-                            launchSingleTop = true
-                        }
-                        "settings" -> navController.navigate(Routes.Settings) {
-                            popUpTo(Routes.List) { inclusive = false }
-                            launchSingleTop = true
-                        }
-                    }
-                },
-            )
+                    },
+                )
+            }
             OinkToastHost(state = toastState, modifier = Modifier.fillMaxSize())
+            if (aboutOpen.value) AboutDialog(onClose = { aboutOpen.value = false })
             }
         }
         }

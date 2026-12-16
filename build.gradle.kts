@@ -13,7 +13,7 @@ plugins {
 }
 
 // 版本号唯一来源：Android versionName/versionCode、桌面包版本、CI 产物改名都从这里派生。
-extra["appVersion"] = "0.0.1"
+extra["appVersion"] = "1.0.0"
 
 subprojects {
     // AGP 当前版本与 Gradle 9 的 lint 工作项不兼容（Unexpected lint invalid arguments），

@@ -31,6 +31,7 @@ import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -214,23 +215,21 @@ fun MeiHuaCaseViewer(
 
 @Composable
 private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
-    val seed = remember { castNow() }
-    val seedStamp = seed.stamp
+    val seedStamp = remember { castNow().stamp }
     var tab by remember { mutableStateOf(CastTab.NOW) }
     var question by remember { mutableStateOf("") }
     var noteDraft by remember { mutableStateOf<String?>(null) }
     var showRule by remember { mutableStateOf(false) }
     var expandTrace by remember { mutableStateOf(true) }
 
-    var snapshot by remember { mutableStateOf(seed) }
     var yearBranch by remember { mutableIntStateOf(seedStamp?.yearBranchNum ?: 1) }
     var lunarMonth by remember { mutableIntStateOf(seedStamp?.month ?: 1) }
     var lunarDay by remember { mutableIntStateOf(seedStamp?.day ?: 1) }
     var hourBranch by remember { mutableIntStateOf(seedStamp?.hourBranchNum ?: 1) }
     var leap by remember { mutableStateOf(seedStamp?.isLeapMonth ?: false) }
 
-    var upperNum by remember { mutableStateOf("3") }
-    var lowerNum by remember { mutableStateOf("5") }
+    var upperNum by remember { mutableStateOf("") }
+    var lowerNum by remember { mutableStateOf("") }
 
     var xiangUpper by remember { mutableStateOf(Trigram.QIAN) }
     var xiangLower by remember { mutableStateOf(Trigram.XUN) }
@@ -241,10 +240,10 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
     var manualLower by remember { mutableStateOf(Trigram.XUN) }
     var manualYao by remember { mutableIntStateOf(2) }
 
-    var randomChart by remember { mutableStateOf(castRandom(question = question)) }
+    var result by remember { mutableStateOf<MeiHuaChart?>(null) }
 
-    val chart = when (tab) {
-        CastTab.NOW -> snapshot
+    fun castSelected() = when (tab) {
+        CastTab.NOW -> castNow(question)
         CastTab.LUNAR -> castFromLunar(
             yearBranchNum = yearBranch,
             lunarMonth = lunarMonth,
@@ -274,15 +273,11 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
             lunarMonthForWang = lunarMonth,
             question = question,
         )
-        CastTab.RANDOM -> randomChart
+        CastTab.RANDOM -> castRandom(lunarMonthForWang = lunarMonth, question = question)
     }
-    val autoNote = buildString {
-        if (question.isNotBlank()) appendLine("【占问】${question.trim()}")
-        appendLine("【起卦】${chart.trace.summary}")
-        appendLine("【体用】体${chart.ti.label} 用${chart.yong.label} · ${chart.relation.label}")
-        appendLine("【卦象】${chart.upper.label}上 ${chart.lower.label}下")
-    }
-    val noteText = noteDraft ?: autoNote
+    val chart = result
+    val inputScroll = rememberScrollState()
+    val resultScroll = key(chart != null) { rememberScrollState() }
 
     Column(
         modifier = Modifier
@@ -291,172 +286,174 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (MeiHuaSave) -> Unit) {
     ) {
         // 顶栏固定，不随正文滚动
         Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)) {
-            TopBar(onBack = onBack, onRule = { showRule = true })
+            TopBar(
+                onBack = { if (chart == null) onBack() else result = null },
+                onRule = { showRule = true },
+            )
         }
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(if (chart == null) inputScroll else resultScroll)
                 .padding(horizontal = 14.dp)
                 .padding(bottom = 10.dp),
         ) {
-        Spacer(modifier = Modifier.height(4.dp))
+            if (chart == null) {
+                Spacer(modifier = Modifier.height(4.dp))
 
-        SectionCard(MeiHuaStrings.question) {
-            BasicTextField(
-                value = question,
-                onValueChange = { question = it },
-                singleLine = true,
-                textStyle = TextStyle(fontSize = 15.sp, color = MhTheme.ink),
-                cursorBrush = SolidColor(MhTheme.accent),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MhTheme.panel)
-                    .padding(horizontal = 12.dp, vertical = 12.dp),
-                decorationBox = { inner ->
-                    Box {
-                        if (question.isEmpty()) {
-                            Text("所问何事（可留空）", color = MhTheme.muted, fontSize = 14.sp)
+                SectionCard(MeiHuaStrings.question) {
+                    BasicTextField(
+                        value = question,
+                        onValueChange = { question = it },
+                        singleLine = true,
+                        textStyle = TextStyle(fontSize = 15.sp, color = MhTheme.ink),
+                        cursorBrush = SolidColor(MhTheme.accent),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MhTheme.panel)
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        decorationBox = { inner ->
+                            Box {
+                                if (question.isEmpty()) {
+                                    Text("所问何事（可留空）", color = MhTheme.muted, fontSize = 14.sp)
+                                }
+                                inner()
+                            }
+                        },
+                    )
+                }
+
+                Spacer(modifier = Modifier.height(12.dp))
+
+                SectionCard("起卦方式") {
+                    SegmentedControl(
+                        options = CastTab.entries.map { it.label },
+                        selectedIndex = CastTab.entries.indexOf(tab),
+                        onSelect = { tab = CastTab.entries[it] },
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    when (tab) {
+                        CastTab.NOW -> Text("起卦时取设备当前时间", color = MhTheme.muted, fontSize = 13.sp)
+                        CastTab.LUNAR -> LunarEditors(
+                            yearBranch = yearBranch,
+                            onYear = { yearBranch = it },
+                            month = lunarMonth,
+                            onMonth = { lunarMonth = it },
+                            day = lunarDay,
+                            onDay = { lunarDay = it },
+                            hour = hourBranch,
+                            onHour = { hourBranch = it },
+                            leap = leap,
+                            onLeap = { leap = it },
+                        )
+                        CastTab.NUMBERS -> {
+                            Text("报两个正整数：上数定上卦，下数定下卦，两数之和定动爻。", color = MhTheme.muted, fontSize = 11.sp)
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                NumField("上数", upperNum) { upperNum = it }
+                                NumField("下数", lowerNum) { lowerNum = it }
+                            }
                         }
-                        inner()
+                        CastTab.XIANG -> XiangEditors(
+                            upper = xiangUpper,
+                            onUpper = { xiangUpper = it },
+                            lower = xiangLower,
+                            onLower = { xiangLower = it },
+                            hour = xiangHour,
+                            onHour = { xiangHour = it },
+                            posture = posture,
+                            onPosture = { posture = it },
+                        )
+                        CastTab.MANUAL -> ManualEditors(
+                            upper = manualUpper,
+                            onUpper = { manualUpper = it },
+                            lower = manualLower,
+                            onLower = { manualLower = it },
+                            yao = manualYao,
+                            onYao = { manualYao = it },
+                        )
+                        CastTab.RANDOM -> Text("起卦时随机取两数", color = MhTheme.muted, fontSize = 13.sp)
                     }
-                },
-            )
-        }
+                }
 
-        Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = {
+                        noteDraft = null
+                        expandTrace = true
+                        result = castSelected()
+                    },
+                    enabled = tab != CastTab.NUMBERS ||
+                        listOf(upperNum, lowerNum).all { (it.toIntOrNull() ?: 0) in 1..MAX_NUMBER },
+                ) {
+                    Text("起卦")
+                }
+            } else {
+                val autoNote = buildString {
+                    if (question.isNotBlank()) appendLine("【占问】${question.trim()}")
+                    appendLine("【起卦】${chart.trace.summary}")
+                    appendLine("【体用】体${chart.ti.label} 用${chart.yong.label} · ${chart.relation.label}")
+                    appendLine("【卦象】${chart.upper.label}上 ${chart.lower.label}下")
+                }
+                val noteText = noteDraft ?: autoNote
 
-        SectionCard("起卦方式") {
-            SegmentedControl(
-                options = CastTab.entries.map { it.label },
-                selectedIndex = CastTab.entries.indexOf(tab),
-                onSelect = { i ->
-                    val next = CastTab.entries[i]
-                    if (next == CastTab.NOW) {
-                        snapshot = castNow(question)
-                        snapshot.stamp?.let { s ->
-                            yearBranch = s.yearBranchNum
-                            lunarMonth = s.month
-                            lunarDay = s.day
-                            hourBranch = s.hourBranchNum
-                            leap = s.isLeapMonth
-                        }
-                    }
-                    if (next == CastTab.RANDOM) {
-                        randomChart = castRandom(lunarMonthForWang = lunarMonth, question = question)
-                    }
-                    tab = next
-                },
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            when (tab) {
-                CastTab.NOW -> {
-                    Text(snapshot.stamp?.solarText.orEmpty(), color = MhTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(snapshot.stamp?.lunarText.orEmpty(), color = MhTheme.muted, fontSize = 13.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    AccentAction("↻ 重新取此刻") {
-                        snapshot = castNow(question)
-                    }
+                if (question.isNotBlank()) {
+                    Text("占问：$question", color = MhTheme.ink, fontSize = 14.sp)
                 }
-                CastTab.LUNAR -> LunarEditors(
-                    yearBranch = yearBranch,
-                    onYear = { yearBranch = it },
-                    month = lunarMonth,
-                    onMonth = { lunarMonth = it },
-                    day = lunarDay,
-                    onDay = { lunarDay = it },
-                    hour = hourBranch,
-                    onHour = { hourBranch = it },
-                    leap = leap,
-                    onLeap = { leap = it },
-                )
-                CastTab.NUMBERS -> {
-                    Text("报两个正整数：上数定上卦，下数定下卦，两数之和定动爻。", color = MhTheme.muted, fontSize = 11.sp)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        NumField("上数", upperNum) { upperNum = it }
-                        NumField("下数", lowerNum) { lowerNum = it }
-                    }
+                chart.stamp?.solarText?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, color = MhTheme.muted, fontSize = 13.sp)
                 }
-                CastTab.XIANG -> XiangEditors(
-                    upper = xiangUpper,
-                    onUpper = { xiangUpper = it },
-                    lower = xiangLower,
-                    onLower = { xiangLower = it },
-                    hour = xiangHour,
-                    onHour = { xiangHour = it },
-                    posture = posture,
-                    onPosture = { posture = it },
+                Spacer(modifier = Modifier.height(12.dp))
+                ResultBoard(chart = chart, expandTrace = expandTrace, onToggleTrace = { expandTrace = !expandTrace })
+                Spacer(modifier = Modifier.height(12.dp))
+                Text(MeiHuaStrings.note, color = MhTheme.muted, fontSize = 11.sp)
+                Spacer(modifier = Modifier.height(6.dp))
+                BasicTextField(
+                    value = noteText,
+                    onValueChange = { noteDraft = it },
+                    textStyle = TextStyle(fontSize = 13.sp, color = MhTheme.ink, lineHeight = 19.sp),
+                    cursorBrush = SolidColor(MhTheme.accent),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 110.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MhTheme.panel)
+                        .padding(12.dp),
                 )
-                CastTab.MANUAL -> ManualEditors(
-                    upper = manualUpper,
-                    onUpper = { manualUpper = it },
-                    lower = manualLower,
-                    onLower = { manualLower = it },
-                    yao = manualYao,
-                    onYao = { manualYao = it },
-                )
-                CastTab.RANDOM -> {
-                    Text(randomChart.trace.summary, color = MhTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(10.dp))
-                    AccentAction("↻ 再摇一次") {
-                        randomChart = castRandom(lunarMonthForWang = lunarMonth, question = question)
-                    }
+                Spacer(modifier = Modifier.height(16.dp))
+                Button(onClick = {
+                    val id = buildString { repeat(32) { append("abcdefghijklmnopqrstuvwxyz0123456789"[kotlin.random.Random.nextInt(36)]) } }
+                    val castStamp = chart.stamp
+                    onSave(
+                        MeiHuaSave(
+                            id = id,
+                            name = question.trim().ifBlank { "梅花·${chart.upper.label}上${chart.lower.label}下" },
+                            note = noteText,
+                            groupName = "梅花",
+                            tab = tab.name, question = question,
+                            lunarMonth = castStamp?.month ?: chart.lunarMonth ?: lunarMonth,
+                            lunarDay = castStamp?.day ?: lunarDay,
+                            hourBranch = castStamp?.hourBranchNum ?: hourBranch,
+                            yearBranch = castStamp?.yearBranchNum ?: yearBranch,
+                            leap = castStamp?.isLeapMonth ?: leap,
+                            upperNum = chart.numbers?.first?.toString() ?: upperNum,
+                            lowerNum = chart.numbers?.second?.toString() ?: lowerNum,
+                            summary = chart.trace.summary,
+                            upperTrigram = chart.upper.name,
+                            lowerTrigram = chart.lower.name,
+                            movingYao = chart.movingYao,
+                            posture = chart.posture?.name.orEmpty(),
+                            solarText = castStamp?.solarText.orEmpty(),
+                            hexagramSummary = "${chart.ben.fullName} → ${chart.bian.fullName}",
+                        ),
+                    )
+                }) {
+                    Text(MeiHuaStrings.saveGua, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
+                Spacer(modifier = Modifier.height(24.dp))
             }
-        }
-
-        Spacer(modifier = Modifier.height(12.dp))
-        ResultBoard(chart = chart, expandTrace = expandTrace, onToggleTrace = { expandTrace = !expandTrace })
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(MeiHuaStrings.note, color = MhTheme.muted, fontSize = 11.sp)
-        Spacer(modifier = Modifier.height(6.dp))
-        BasicTextField(
-            value = noteText,
-            onValueChange = { noteDraft = it },
-            textStyle = TextStyle(fontSize = 13.sp, color = MhTheme.ink, lineHeight = 19.sp),
-            cursorBrush = SolidColor(MhTheme.accent),
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 110.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(MhTheme.panel)
-                .padding(12.dp),
-        )
-        Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = {
-            val id = buildString { repeat(32) { append("abcdefghijklmnopqrstuvwxyz0123456789"[kotlin.random.Random.nextInt(36)]) } }
-            val castStamp = chart.stamp
-            onSave(
-                MeiHuaSave(
-                    id = id,
-                    name = question.trim().ifBlank { "梅花·${chart.upper.label}上${chart.lower.label}下" },
-                    note = noteText,
-                    groupName = "梅花",
-                    tab = tab.name, question = question,
-                    lunarMonth = castStamp?.month ?: chart.lunarMonth ?: lunarMonth,
-                    lunarDay = castStamp?.day ?: lunarDay,
-                    hourBranch = castStamp?.hourBranchNum ?: hourBranch,
-                    yearBranch = castStamp?.yearBranchNum ?: yearBranch,
-                    leap = castStamp?.isLeapMonth ?: leap,
-                    upperNum = chart.numbers?.first?.toString() ?: upperNum,
-                    lowerNum = chart.numbers?.second?.toString() ?: lowerNum,
-                    summary = chart.trace.summary,
-                    upperTrigram = chart.upper.name,
-                    lowerTrigram = chart.lower.name,
-                    movingYao = chart.movingYao,
-                    posture = chart.posture?.name.orEmpty(),
-                    solarText = castStamp?.solarText.orEmpty(),
-                    hexagramSummary = "${chart.ben.fullName} → ${chart.bian.fullName}",
-                ),
-            )
-        }) {
-            Text(MeiHuaStrings.saveGua, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-        }
-        Spacer(modifier = Modifier.height(24.dp))
         } // scroll body
     }
 
@@ -1126,20 +1123,6 @@ private fun Meta(label: String, value: String) {
         Text(label, color = MhTheme.muted, fontSize = 11.sp)
         Text(value, color = MhTheme.ink, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
     }
-}
-
-@Composable
-private fun AccentAction(label: String, onClick: () -> Unit) {
-    Text(
-        label,
-        color = MhTheme.accent,
-        fontSize = 13.sp,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 2.dp),
-    )
 }
 
 private fun parseNum(raw: String): Int {

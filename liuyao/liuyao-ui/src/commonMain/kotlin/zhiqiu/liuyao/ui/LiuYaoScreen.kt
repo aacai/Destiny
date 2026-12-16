@@ -238,6 +238,7 @@ private fun InputPage(
     onPaiPan: () -> Unit,
 ) {
     val unsetCount = kinds.count { it == null }
+    var validTime by remember { mutableStateOf(dayInfo != null) }
     val widthClass = rememberWindowWidthSizeClass()
     val hPad = if (widthClass == WindowWidthSizeClass.Compact) 12.dp else 16.dp
     Column(modifier = Modifier.fillMaxSize().background(LocalPanColors.current.page)) {
@@ -279,6 +280,13 @@ private fun InputPage(
                             if (question.isEmpty()) Text("如：此次求财可成否", color = PanMuted, fontSize = 14.sp)
                             inner()
                         },
+                    )
+                }
+                LabeledRow(label = "占时") {
+                    DayEditor(
+                        dayInfo = dayInfo,
+                        onChange = onDayInfo,
+                        onValidityChange = { validTime = it },
                     )
                 }
                 LabeledRow(label = "占类") {
@@ -324,9 +332,6 @@ private fun InputPage(
                         Chip(text = "女", selected = gender == "女", onClick = { onGender("女") })
                     }
                 }
-                LabeledRow(label = "占时") {
-                    DayEditor(dayInfo = dayInfo, onChange = onDayInfo)
-                }
                 (6 downTo 1).forEach { pos ->
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -360,7 +365,7 @@ private fun InputPage(
                     }
                     Button(
                         onClick = onPaiPan,
-                        enabled = unsetCount == 0 && dayInfo != null,
+                        enabled = unsetCount == 0 && validTime,
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = PanAccent),
                         shape = RoundedCornerShape(10.dp),
@@ -387,7 +392,11 @@ private fun LabeledRow(label: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-internal fun DayEditor(dayInfo: DayInfo?, onChange: (DayInfo?) -> Unit) {
+internal fun DayEditor(
+    dayInfo: DayInfo?,
+    onChange: (DayInfo?) -> Unit,
+    onValidityChange: (Boolean) -> Unit = {},
+) {
     var y by remember(dayInfo) { mutableStateOf(dayInfo?.year?.toString() ?: "") }
     var mo by remember(dayInfo) { mutableStateOf(dayInfo?.month?.toString() ?: "") }
     var d by remember(dayInfo) { mutableStateOf(dayInfo?.day?.toString() ?: "") }
@@ -399,17 +408,20 @@ internal fun DayEditor(dayInfo: DayInfo?, onChange: (DayInfo?) -> Unit) {
     fun apply(ny: String, nmo: String, nd: String, nh: String, nmi: String) {
         val vi = listOf(ny, nmo, nd, nh, nmi).map { it.toIntOrNull() }
         if (vi.any { it == null }) {
-            err = "时间不完整，沿用原占时"
+            err = "时间不完整"
+            onValidityChange(false)
             return
         }
         val (yy, mm, dd, hh, mmi) = vi.map { it!! }
         if (mm !in 1..12 || dd !in 1..31 || hh !in 0..23 || mmi !in 0..59) {
-            err = "时间不合法，沿用原占时"
+            err = "时间不合法"
+            onValidityChange(false)
             return
         }
         val next = runCatching { dayInfoFromSolar(yy, mm, dd, hh, mmi) }.getOrNull()
+        onValidityChange(next != null)
         if (next == null) {
-            err = "干支换算失败，沿用原占时"
+            err = "干支换算失败"
         } else {
             err = ""
             onChange(next)
@@ -439,7 +451,13 @@ internal fun DayEditor(dayInfo: DayInfo?, onChange: (DayInfo?) -> Unit) {
             }
             TextButton(onClick = {
                 runCatching { currentDayInfo() }.getOrNull()?.let {
+                    y = it.year.toString()
+                    mo = it.month.toString()
+                    d = it.day.toString()
+                    h = it.hour.toString()
+                    mi = it.minute.toString()
                     onChange(it)
+                    onValidityChange(true)
                     err = ""
                 }
             }) { Text("今", color = PanAccent, fontSize = 13.sp) }

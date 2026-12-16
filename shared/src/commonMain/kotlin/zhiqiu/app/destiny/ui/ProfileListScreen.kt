@@ -68,6 +68,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
@@ -172,6 +173,7 @@ fun ProfileListScreen(
     onOpenAbout: () -> Unit = {},
     colorMode: DestinyColorMode = DestinyColorMode.Light,
     onToggleColorMode: (Offset) -> Unit = {},
+    bottomInset: Dp = 0.dp,
 ) {
     val scope = rememberCoroutineScope()
     var showExport by remember { mutableStateOf(false) }
@@ -297,6 +299,7 @@ fun ProfileListScreen(
                 ArchiveContent(
                     profiles = profiles,
                     group = group,
+                    bottomInset = bottomInset,
                     onAdd = onAdd,
                     onOpen = onOpen,
                     onDelete = { pendingDelete = it },
@@ -524,6 +527,7 @@ private fun ImportDialog(
 private fun ArchiveContent(
     profiles: List<Profile>,
     group: String,
+    bottomInset: Dp,
     onAdd: () -> Unit,
     onOpen: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
@@ -556,7 +560,7 @@ private fun ArchiveContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         if (isDivination) {

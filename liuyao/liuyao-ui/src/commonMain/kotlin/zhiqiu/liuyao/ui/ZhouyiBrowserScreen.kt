@@ -222,33 +222,50 @@ private fun ZhouyiBrowserContent(onBack: () -> Unit) {
         if (sel == null) {
             LazyColumn(Modifier.fillMaxSize()) {
                 items(HEXAGRAM_CATALOG) { entry ->
-                    Column(
+                    Row(
                         modifier = Modifier.fillMaxWidth()
                             .clickable { selected = entry }
                             .padding(horizontal = 16.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                entry.fullName,
-                                color = PanInk,
-                                fontSize = 15.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.weight(1f),
-                            )
-                            Text("${entry.palace.label}宫", color = PanMuted, fontSize = 12.sp)
+                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            entry.bitsBottomUp.asReversed().forEach { bit ->
+                                YaoGlyph(
+                                    isYang = bit == 1,
+                                    mark = null,
+                                    width = 28.dp,
+                                    reserveMark = false,
+                                    height = 3.dp,
+                                )
+                            }
                         }
-                        Text(
-                            "卦辞：${zhouyiOf(entry).guaCi}",
-                            color = PanMuted,
-                            fontSize = 13.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(3.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                Text(
+                                    entry.fullName,
+                                    color = PanInk,
+                                    fontSize = 15.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                Text("${entry.palace.label}宫", color = PanMuted, fontSize = 12.sp)
+                            }
+                            Text(
+                                "卦辞：${zhouyiOf(entry).guaCi}",
+                                color = PanMuted,
+                                fontSize = 13.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                        }
                     }
                     HorizontalDivider(thickness = 0.5.dp, color = PanLine.copy(alpha = 0.5f))
                 }

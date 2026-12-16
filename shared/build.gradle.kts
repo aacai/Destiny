@@ -56,7 +56,7 @@ kotlin {
             implementation(libs.androidx.activity.compose)
             implementation(libs.compose.uiToolingPreview)
             implementation(libs.compose.uiTooling)
-            implementation(libs.ktor.client.java)
+            implementation(libs.ktor.client.cio)
             implementation(libs.androidx.sqlite.bundled)
         }
 

@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
@@ -45,6 +46,7 @@ fun BookshelfScreen(
     onBack: () -> Unit,
     onOpen: (String) -> Unit,
     readerStore: ReaderStore,
+    bottomInset: Dp = 0.dp,
 ) {
     var positions by remember { mutableStateOf<Map<String, ReaderPosition>>(emptyMap()) }
     LaunchedEffect(readerStore) {
@@ -78,7 +80,7 @@ fun BookshelfScreen(
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
-            contentPadding = PaddingValues(16.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
             horizontalArrangement = Arrangement.spacedBy(14.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
             modifier = Modifier.fillMaxSize(),
