@@ -40,9 +40,10 @@ internal data class DockItem(
 )
 
 private val DockItemHeight = 44.dp
+private val WideDockItemHeight = 48.dp
 private val DockInnerPadding = 4.dp
 private val DockBottomMargin = 10.dp
-internal val GlassDockContentInset = DockItemHeight + DockInnerPadding * 2 + DockBottomMargin + 8.dp
+internal val GlassDockContentInset = WideDockItemHeight + DockInnerPadding * 2 + DockBottomMargin + 8.dp
 
 @Composable
 internal fun GlassDock(
@@ -50,14 +51,16 @@ internal fun GlassDock(
     items: List<DockItem>,
     current: String?,
     onSelect: (String) -> Unit,
+    wideLayout: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val colors = DestinyTheme
+    val itemHeight = if (wideLayout) WideDockItemHeight else DockItemHeight
     LiquidGlassPill(
         modifier = modifier
             .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
             .padding(start = 12.dp, end = 12.dp, bottom = DockBottomMargin)
-            .widthIn(max = 328.dp)
+            .widthIn(max = if (wideLayout) 640.dp else 328.dp)
             .fillMaxWidth(),
         backdrop = backdrop,
     ) {
@@ -70,19 +73,19 @@ internal fun GlassDock(
                 val tint = if (selected) colors.accent else colors.ink
                 Row(
                     modifier = Modifier.weight(1f)
-                        .height(DockItemHeight)
+                        .height(itemHeight)
                         .clip(CircleShape)
                         .background(if (selected) colors.accent.copy(alpha = 0.13f) else Color.Transparent)
                         .selectable(selected = selected, role = Role.Tab, onClick = { onSelect(item.route) })
                         .padding(horizontal = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+                    horizontalArrangement = Arrangement.spacedBy(if (wideLayout) 8.dp else 5.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(15.dp))
+                    Icon(item.icon, contentDescription = null, tint = tint, modifier = Modifier.size(if (wideLayout) 17.dp else 15.dp))
                     Text(
                         item.label,
                         color = tint,
-                        fontSize = 12.sp,
+                        fontSize = if (wideLayout) 13.sp else 12.sp,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

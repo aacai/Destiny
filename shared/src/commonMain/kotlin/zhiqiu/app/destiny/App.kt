@@ -33,6 +33,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.dp
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
@@ -204,6 +207,9 @@ fun App(
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
     val showDock = dockItems.any { it.route == currentRoute }
+    val wideLayout = with(LocalDensity.current) {
+        LocalWindowInfo.current.containerSize.width.toDp() >= 840.dp
+    }
     // 存档后立刻跳详情时，observeAll 的 Flow 可能还没发新值，先用它兜底。
     var justSaved by remember { mutableStateOf<Profile?>(null) }
     var archiveGroup by rememberSaveable { mutableStateOf(CaseType.DIVINATION_GROUP) }
@@ -768,6 +774,7 @@ fun App(
                     backdrop = dockBackdrop,
                     items = dockItems,
                     current = currentRoute,
+                    wideLayout = wideLayout,
                     onSelect = { route ->
                         if (route != currentRoute) {
                             navController.navigate(route) {
