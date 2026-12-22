@@ -2,8 +2,6 @@
 *.iml
 .idea/
 .kotlin/
-.vscode/
-.fleet/
 *.swp
 *.swo
 
