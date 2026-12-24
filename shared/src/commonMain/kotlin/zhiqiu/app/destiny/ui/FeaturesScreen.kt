@@ -38,15 +38,11 @@ import compose.icons.feathericons.Moon
 import compose.icons.feathericons.Settings
 import compose.icons.feathericons.Sun
 import zhiqiu.app.destiny.i18n.AppStrings
-import zhiqiu.app.destiny.oinkcompat.ExperimentalMaterial3Api
 import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.IconButton
-import zhiqiu.app.destiny.oinkcompat.PlainTooltip
 import zhiqiu.app.destiny.oinkcompat.Text
-import zhiqiu.app.destiny.oinkcompat.TooltipAnchorPosition
-import zhiqiu.app.destiny.oinkcompat.TooltipBox
-import zhiqiu.app.destiny.oinkcompat.TooltipDefaults
-import zhiqiu.app.destiny.oinkcompat.rememberTooltipState
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import zhiqiu.app.destiny.profile.CaseType
 import zhiqiu.app.destiny.ui.components.DestinyCard
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
@@ -156,7 +152,6 @@ private fun FeatureTile(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun FeatureTipIconButton(
     icon: ImageVector,
@@ -164,9 +159,10 @@ private fun FeatureTipIconButton(
     onClick: () -> Unit,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(contentDescription) } },
-        state = rememberTooltipState(),
+        text = contentDescription,
+        positioning = TooltipAnchorPosition.Below,
+        containerColor = DestinyTheme.ink,
+        contentColor = DestinyTheme.page,
     ) {
         IconButton(onClick = onClick) {
             Icon(imageVector = icon, contentDescription = contentDescription, tint = DestinyTheme.accent)

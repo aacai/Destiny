@@ -30,14 +30,10 @@ import androidx.compose.foundation.verticalScroll
 import zhiqiu.app.destiny.oinkcompat.AlertDialog
 import zhiqiu.app.destiny.oinkcompat.DropdownMenu
 import zhiqiu.app.destiny.oinkcompat.DropdownMenuItem
-import zhiqiu.app.destiny.oinkcompat.ExperimentalMaterial3Api
 import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.IconButton
-import zhiqiu.app.destiny.oinkcompat.PlainTooltip
-import zhiqiu.app.destiny.oinkcompat.TooltipAnchorPosition
-import zhiqiu.app.destiny.oinkcompat.TooltipBox
-import zhiqiu.app.destiny.oinkcompat.TooltipDefaults
-import zhiqiu.app.destiny.oinkcompat.rememberTooltipState
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import androidx.compose.ui.text.input.VisualTransformation
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
@@ -121,8 +117,7 @@ private fun birthSortValue(profile: Profile): Int {
     return (y.toIntOrNull() ?: 0) * 10000 + (mo.toIntOrNull() ?: 0) * 100 + (d.toIntOrNull() ?: 0)
 }
 
-/** 带悬浮提示的图标按钮：桌面端鼠标悬浮即显示文字 tooltip，触屏端长按显示 */
-@OptIn(ExperimentalMaterial3Api::class)
+/** 带悬浮提示的图标按钮：使用 oink KMP 自带 tooltip */
 @Composable
 private fun TipIconButton(
     icon: ImageVector,
@@ -132,10 +127,11 @@ private fun TipIconButton(
     tint: Color = DestinyTheme.accent,
 ) {
     TooltipBox(
-        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
-        tooltip = { PlainTooltip { Text(contentDescription) } },
-        state = rememberTooltipState(),
+        text = contentDescription,
         modifier = modifier,
+        positioning = TooltipAnchorPosition.Below,
+        containerColor = DestinyTheme.ink,
+        contentColor = DestinyTheme.page,
     ) {
         IconButton(onClick = onClick) {
             Icon(imageVector = icon, contentDescription = contentDescription, tint = tint)

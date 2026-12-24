@@ -29,6 +29,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.rememberCoroutineScope
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -48,8 +51,11 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.FileText
 import compose.icons.feathericons.Grid
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
+import zhiqiu.app.destiny.update.UpdateResult
+import zhiqiu.app.destiny.update.UpdateService
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastHost
 import zhiqiu.applewidgets.kmp.oink.overlay.OinkToastVariant
 import zhiqiu.applewidgets.kmp.oink.overlay.rememberOinkToastState
@@ -86,6 +92,9 @@ import zhiqiu.app.destiny.ui.yangzhai.YangZhaiScreen
 import zhiqiu.app.destiny.ui.theme.DestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
+import zhiqiu.app.destiny.ui.theme.DestinyThemeConfig
+import zhiqiu.app.destiny.ui.theme.DestinyThemeSkin
+import zhiqiu.app.destiny.ui.theme.MiuixDestinyThemeConfig
 import zhiqiu.app.destiny.ui.theme.DestinyThemeProvider
 import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes
 import zhiqiu.app.destiny.ui.theme.ThemeRevealOverlay
@@ -113,6 +122,9 @@ private val MotionEaseAccelerate = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private val MotionEaseDecelerate = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
 private const val FabOffsetPrefKey = "ui.fab_offset"
+private const val LastUpdateCheckPrefKey = "app.last_update_check"
+private const val UpdateCheckIntervalMillis = 24L * 60 * 60 * 1000
+private const val UpdateCheckDelayMillis = 2_000L
 
 private fun parseFabOffset(raw: String): Offset? {
     val parts = raw.split(',')
@@ -266,6 +278,7 @@ fun App(
     }
 
     var colorMode by remember { mutableStateOf(DestinyColorMode.Light) }
+    var themeSkin by remember { mutableStateOf(DestinyThemeSkin.Oink) }
     var colorModeReady by remember { mutableStateOf(false) }
     var oldThemePage by remember { mutableStateOf(Color.Unspecified) }
     var currentPageColor by remember { mutableStateOf(Color.Unspecified) }
@@ -277,8 +290,28 @@ fun App(
     var fabOffset by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(readerStore) {
         colorMode = DestinyColorMode.fromPref(readerStore.get(DestinyColorMode.PrefKey))
+        themeSkin = DestinyThemeSkin.fromPref(readerStore.get(DestinyThemeSkin.PrefKey))
         fabOffset = readerStore.get(FabOffsetPrefKey)?.let(::parseFabOffset)
         colorModeReady = true
+    }
+
+    fun setThemeSkin(skin: DestinyThemeSkin) {
+        themeSkin = skin
+        readerStore.put(DestinyThemeSkin.PrefKey, skin.prefValue)
+    }
+
+    // 启动后台检查更新：首屏就绪后延迟执行，24 小时内只查一次，不阻塞界面。
+    var backgroundUpdateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    LaunchedEffect(readerStore) {
+        val lastCheck = readerStore.get(LastUpdateCheckPrefKey)?.toLongOrNull() ?: 0L
+        if (Clock.System.now().toEpochMilliseconds() - lastCheck < UpdateCheckIntervalMillis) return@LaunchedEffect
+        delay(UpdateCheckDelayMillis)
+        val result = UpdateService().check()
+        readerStore.put(LastUpdateCheckPrefKey, Clock.System.now().toEpochMilliseconds().toString())
+        if (result is UpdateResult.Available) {
+            backgroundUpdateResult = result
+            toastState.show("发现新版本 v${result.version}，可在设置中下载", OinkToastVariant.Success)
+        }
     }
 
     fun saveFabOffset(offset: Offset) {
@@ -308,10 +341,24 @@ fun App(
 
     if (!colorModeReady) return
 
+    val appThemeConfig = if (themeSkin == DestinyThemeSkin.Miuix) MiuixDestinyThemeConfig else themes.app
+    val miuixColors = if (colorMode == DestinyColorMode.Dark) darkColorScheme() else lightColorScheme()
+
+    @Composable
+    fun SkinProviders(content: @Composable () -> Unit) {
+        if (themeSkin == DestinyThemeSkin.Miuix) {
+            MiuixTheme(colors = miuixColors) {
+                DestinyThemeProvider(mode = colorMode, config = appThemeConfig, content = content)
+            }
+        } else {
+            DestinyThemeProvider(mode = colorMode, config = appThemeConfig, content = content)
+        }
+    }
+
     CompositionLocalProvider(
         LocalDestinyAppThemes provides themes,
     ) {
-        DestinyThemeProvider(mode = colorMode, config = themes.app) {
+        SkinProviders {
             NativeTitleBarSync(colorMode)
             StatusBarIconSync(colorMode)
             val colors = DestinyTheme
@@ -411,7 +458,10 @@ fun App(
                     SettingsScreen(
                         colorMode = colorMode,
                         onColorModeChange = { setColorMode(it) },
+                        themeSkin = themeSkin,
+                        onThemeSkinChange = ::setThemeSkin,
                         onBack = { goBack() },
+                        initialUpdateResult = backgroundUpdateResult,
                     )
                 }
                 composable(Routes.XiaoLiuRen) { entry ->

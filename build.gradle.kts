@@ -31,7 +31,11 @@ subprojects {
                 // 1.12.0 稳定版尚未发布这两个内部坐标，对齐到同代 alpha
                 useVersion("1.12.0-alpha02")
                 because("Compose ${libs.versions.composeMultiplatform.get()} internals published as alpha02")
-            } else if (requested.group.startsWith("org.jetbrains.compose")) {
+            } else if (
+                requested.group.startsWith("org.jetbrains.compose") &&
+                !requested.name.startsWith("material3-window-size-class")
+            ) {
+                // material3-window-size-class 系列无 1.12.0 稳定版（miuix 声明 1.12.0-alpha03），含平台变体，不参与对齐
                 useVersion(libs.versions.composeMultiplatform.get())
                 because("Align Compose Multiplatform artifacts with plugin ${libs.versions.composeMultiplatform.get()}")
             }

@@ -36,7 +36,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.platform.LocalUriHandler
 import kotlinx.coroutines.launch
-import zhiqiu.app.destiny.sharing.createSharedHttpClient
 import zhiqiu.app.destiny.update.UpdateResult
 import zhiqiu.app.destiny.update.UpdateService
 import zhiqiu.app.destiny.update.CURRENT_APP_VERSION
@@ -48,23 +47,51 @@ import zhiqiu.app.destiny.ui.components.DestinyCard
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
+import zhiqiu.app.destiny.ui.theme.DestinyThemeSkin
+import top.yukonga.miuix.kmp.basic.Button as MiuixButton
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.Switch as MiuixSwitch
+import top.yukonga.miuix.kmp.basic.Text as MiuixText
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme
 
 /** 设置页暂时只保留外观模式；语言设置不展示。 */
 @Composable
 fun SettingsScreen(
     colorMode: DestinyColorMode,
     onColorModeChange: (DestinyColorMode) -> Unit,
+    themeSkin: DestinyThemeSkin = DestinyThemeSkin.Oink,
+    onThemeSkinChange: (DestinyThemeSkin) -> Unit = {},
     onBack: () -> Unit,
     bottomInset: Dp = 0.dp,
+    initialUpdateResult: UpdateResult? = null,
 ) {
     val theme = DestinyTheme
     var showModeDialog by remember { mutableStateOf(false) }
+    var showSkinDialog by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
-    var updateResult by remember { mutableStateOf<UpdateResult?>(null) }
+    var updateResult by remember(initialUpdateResult) { mutableStateOf(initialUpdateResult) }
     var checkingUpdate by remember { mutableStateOf(false) }
-    val updateService = remember { UpdateService(createSharedHttpClient()) }
+    val updateService = remember { UpdateService() }
     val scope = rememberCoroutineScope()
     val uriHandler = LocalUriHandler.current
+
+    fun checkUpdate() {
+        if (checkingUpdate) return
+        if (updateResult is UpdateResult.Available) {
+            showUpdateDialog = true
+            return
+        }
+        checkingUpdate = true
+        updateResult = null
+        scope.launch {
+            val result = updateService.check()
+            updateResult = result
+            checkingUpdate = false
+            if (result is UpdateResult.Available) showUpdateDialog = true
+        }
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(theme.page)) {
         DestinyTopBar(
@@ -86,18 +113,17 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(12.dp))
             DestinyCard(modifier = Modifier.fillMaxWidth()) {
+                SkinRow(
+                    current = themeSkin,
+                    onClick = { showSkinDialog = true },
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            DestinyCard(modifier = Modifier.fillMaxWidth()) {
                 UpdateRow(
                     checking = checkingUpdate,
                     result = updateResult,
-                    onClick = {
-                        showUpdateDialog = true
-                        checkingUpdate = true
-                        updateResult = null
-                        scope.launch {
-                            updateResult = updateService.check()
-                            checkingUpdate = false
-                        }
-                    },
+                    onClick = ::checkUpdate,
                 )
             }
         }
@@ -113,20 +139,24 @@ fun SettingsScreen(
             onDismiss = { showModeDialog = false },
         )
     }
+    if (showSkinDialog) {
+        SkinPickerDialog(
+            current = themeSkin,
+            colorMode = colorMode,
+            onSelect = { skin ->
+                showSkinDialog = false
+                onThemeSkinChange(skin)
+            },
+            onDismiss = { showSkinDialog = false },
+        )
+    }
     if (showUpdateDialog) {
         UpdateDialog(
             result = updateResult,
             checking = checkingUpdate,
             onClose = { showUpdateDialog = false },
             onDownload = { url -> uriHandler.openUri(url) },
-            onRetry = {
-                checkingUpdate = true
-                updateResult = null
-                scope.launch {
-                    updateResult = updateService.check()
-                    checkingUpdate = false
-                }
-            },
+            onRetry = ::checkUpdate,
         )
     }
 }
@@ -182,7 +212,7 @@ private fun UpdateDialog(
                     Text("检查更新", color = DestinyTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.height(12.dp))
                     when {
-                        checking -> Text("正在连接镜像源…", color = DestinyTheme.muted, fontSize = 14.sp)
+                        checking -> Text("正在检查最新版本…", color = DestinyTheme.muted, fontSize = 14.sp)
                         result is UpdateResult.Current -> Text("当前已是最新版本 v${result.version}。", color = DestinyTheme.ink, fontSize = 14.sp)
                         result is UpdateResult.Available -> {
                             Text("发现新版本 v${result.version}", color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
@@ -339,3 +369,117 @@ private fun ModeOption(
 @Composable
 private fun modeLabel(mode: DestinyColorMode): String =
     if (mode == DestinyColorMode.Dark) AppStrings.nightMode else AppStrings.dayMode
+
+@Composable
+private fun SkinRow(
+    current: DestinyThemeSkin,
+    onClick: () -> Unit,
+) {
+    val theme = DestinyTheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = "主题风格",
+                color = theme.ink,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = "切换 Oink / Miuix 组件主题",
+                color = theme.muted,
+                fontSize = 12.sp,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = skinLabel(current),
+            color = theme.accent,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.Medium,
+        )
+        Spacer(Modifier.width(6.dp))
+        Text("›", color = theme.muted, fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun SkinPickerDialog(
+    current: DestinyThemeSkin,
+    colorMode: DestinyColorMode,
+    onSelect: (DestinyThemeSkin) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color(0x99000000))
+                .clickable(onClick = onDismiss),
+            contentAlignment = Alignment.Center,
+        ) {
+            DestinyCard(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .clickable(enabled = false, onClick = {}),
+                shape = RoundedCornerShape(22.dp),
+            ) {
+                Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
+                    Text(
+                        text = "主题风格",
+                        color = DestinyTheme.ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.Bold,
+                    )
+                    Spacer(Modifier.height(16.dp))
+                    DestinyThemeSkin.entries.forEach { skin ->
+                        ModeOption(
+                            title = skinLabel(skin),
+                            selected = skin == current,
+                        ) { onSelect(skin) }
+                        Spacer(Modifier.height(8.dp))
+                    }
+                    Spacer(Modifier.height(10.dp))
+                    MiuixNativePreview(colorMode = colorMode)
+                }
+            }
+        }
+    }
+}
+
+/** 用 miuix 原生组件渲染的实时预览，便于检验 miuix 主题接入效果。 */
+@Composable
+private fun MiuixNativePreview(colorMode: DestinyColorMode) {
+    val colors = if (colorMode == DestinyColorMode.Dark) darkColorScheme() else lightColorScheme()
+    var checked by remember { mutableStateOf(true) }
+    MiuixTheme(colors = colors) {
+        MiuixCard(modifier = Modifier.fillMaxWidth()) {
+            MiuixText(text = "Miuix 原生组件预览", fontSize = 13.sp)
+            Spacer(Modifier.height(10.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                MiuixText(text = "Miuix Switch", modifier = Modifier.weight(1f), fontSize = 13.sp)
+                MiuixSwitch(checked = checked, onCheckedChange = { checked = it })
+            }
+            Spacer(Modifier.height(10.dp))
+            MiuixButton(onClick = { checked = !checked }) {
+                MiuixText(text = if (checked) "Miuix Button" else "已切换", fontSize = 13.sp)
+            }
+        }
+    }
+}
+
+private fun skinLabel(skin: DestinyThemeSkin): String =
+    when (skin) {
+        DestinyThemeSkin.Oink -> "Oink"
+        DestinyThemeSkin.Miuix -> "Miuix"
+    }

@@ -1,6 +1,7 @@
 package zhiqiu.app.destiny.update
 
 import io.ktor.client.HttpClient
+import io.ktor.client.plugins.HttpTimeout
 import io.ktor.client.request.accept
 import io.ktor.client.request.get
 import io.ktor.client.request.header
@@ -8,6 +9,13 @@ import io.ktor.client.statement.bodyAsText
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.isSuccess
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.cancelChildren
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import zhiqiu.app.destiny.Platform
@@ -23,6 +31,11 @@ private val MIRRORS = listOf(
     "https://xiwuxian.gh-proxy.org/",
 )
 private val JSON = Json { ignoreUnknownKeys = true; isLenient = true }
+
+private const val ConnectTimeoutMillis = 3_000L
+private const val SocketTimeoutMillis = 5_000L
+private const val RequestTimeoutMillis = 8_000L
+private const val TotalTimeoutMillis = 10_000L
 
 @Serializable
 private data class GitHubRelease(
@@ -51,40 +64,70 @@ sealed interface UpdateResult {
     data class Failed(val message: String) : UpdateResult
 }
 
-class UpdateService(private val http: HttpClient) {
-    suspend fun check(): UpdateResult {
-        var lastError = "无法连接更新服务器"
-        for (mirror in MIRRORS) {
-            try {
-                val response = http.get("${mirror}${REPOSITORY.removePrefix("https://")}/releases/latest") {
-                    header(HttpHeaders.UserAgent, "Destiny/$CURRENT_APP_VERSION")
-                    accept(ContentType.Application.Json)
+/** 更新检查专用客户端：短超时，避免网络不通时长时间卡住。 */
+fun createUpdateHttpClient(): HttpClient = HttpClient {
+    install(HttpTimeout) {
+        connectTimeoutMillis = ConnectTimeoutMillis
+        socketTimeoutMillis = SocketTimeoutMillis
+        requestTimeoutMillis = RequestTimeoutMillis
+    }
+}
+
+class UpdateService(private val http: HttpClient = createUpdateHttpClient()) {
+    /** 并发请求所有镜像，取最快成功的结果；整体不超过 [TotalTimeoutMillis]。 */
+    suspend fun check(): UpdateResult = try {
+        withTimeout(TotalTimeoutMillis) {
+            coroutineScope {
+                val channel = Channel<UpdateResult>(Channel.UNLIMITED)
+                MIRRORS.forEach { mirror ->
+                    launch { channel.send(checkMirror(mirror)) }
                 }
-                if (!response.status.isSuccess()) {
-                    lastError = "服务器返回 HTTP ${response.status.value}"
-                    continue
+                var lastError = "无法连接更新服务器"
+                repeat(MIRRORS.size) {
+                    when (val result = channel.receive()) {
+                        is UpdateResult.Available, is UpdateResult.Current -> {
+                            coroutineContext.cancelChildren()
+                            return@coroutineScope result
+                        }
+                        is UpdateResult.Failed -> lastError = result.message
+                    }
                 }
-                val release = JSON.decodeFromString<GitHubRelease>(response.bodyAsText())
-                val version = release.tag_name.removePrefix("v").ifBlank { release.name.removePrefix("v") }
-                if (version.isBlank()) {
-                    lastError = "发布信息缺少版本号"
-                    continue
-                }
-                if (compareVersions(version, CURRENT_APP_VERSION) <= 0) {
-                    return UpdateResult.Current()
-                }
-                val asset = release.assets.firstOrNull { isExpectedAsset(it.name, getPlatform()) }
-                val sourceUrl = asset?.browser_download_url ?: release.html_url
-                return UpdateResult.Available(
-                    version = version,
-                    notes = release.body.trim(),
-                    downloadUrl = mirror + sourceUrl.removePrefix("https://"),
-                )
-            } catch (error: Exception) {
-                lastError = error.message?.takeIf { it.isNotBlank() } ?: lastError
+                UpdateResult.Failed(lastError)
             }
         }
-        return UpdateResult.Failed(lastError)
+    } catch (_: TimeoutCancellationException) {
+        UpdateResult.Failed("检查更新超时")
+    }
+
+    private suspend fun checkMirror(mirror: String): UpdateResult {
+        return try {
+            val response = http.get("${mirror}${REPOSITORY.removePrefix("https://")}/releases/latest") {
+                header(HttpHeaders.UserAgent, "Destiny/$CURRENT_APP_VERSION")
+                accept(ContentType.Application.Json)
+            }
+            if (!response.status.isSuccess()) {
+                return UpdateResult.Failed("服务器返回 HTTP ${response.status.value}")
+            }
+            val release = JSON.decodeFromString<GitHubRelease>(response.bodyAsText())
+            val version = release.tag_name.removePrefix("v").ifBlank { release.name.removePrefix("v") }
+            if (version.isBlank()) {
+                return UpdateResult.Failed("发布信息缺少版本号")
+            }
+            if (compareVersions(version, CURRENT_APP_VERSION) <= 0) {
+                return UpdateResult.Current()
+            }
+            val asset = release.assets.firstOrNull { isExpectedAsset(it.name, getPlatform()) }
+            val sourceUrl = asset?.browser_download_url ?: release.html_url
+            UpdateResult.Available(
+                version = version,
+                notes = release.body.trim(),
+                downloadUrl = mirror + sourceUrl.removePrefix("https://"),
+            )
+        } catch (error: CancellationException) {
+            throw error
+        } catch (error: Exception) {
+            UpdateResult.Failed(error.message?.takeIf { it.isNotBlank() } ?: "无法连接更新服务器")
+        }
     }
 }
 
