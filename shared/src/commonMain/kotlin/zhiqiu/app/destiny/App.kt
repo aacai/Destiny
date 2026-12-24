@@ -45,9 +45,8 @@ import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import androidx.savedstate.read
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.BookOpen
-import compose.icons.feathericons.Home
-import compose.icons.feathericons.Settings
+import compose.icons.feathericons.FileText
+import compose.icons.feathericons.Grid
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -64,6 +63,7 @@ import zhiqiu.app.destiny.profile.QimenPayload
 import zhiqiu.app.destiny.profile.XiaoLiuRenPayload
 import zhiqiu.app.destiny.profile.divinationQuestion
 import zhiqiu.app.destiny.platform.AppBackHandler
+import zhiqiu.app.destiny.platform.NativeTitleBar
 import zhiqiu.app.destiny.platform.NativeTitleBarSync
 import zhiqiu.app.destiny.platform.StatusBarIconSync
 import zhiqiu.app.destiny.platform.TitleBarBandHeight
@@ -72,9 +72,11 @@ import zhiqiu.app.destiny.sharing.FileIoClient
 import zhiqiu.app.destiny.sharing.createSharedHttpClient
 import zhiqiu.app.destiny.ui.AboutDialog
 import zhiqiu.app.destiny.ui.AddProfileScreen
+import zhiqiu.app.destiny.ui.FeaturesScreen
 import zhiqiu.app.destiny.ui.ChartPagerScreen
 import zhiqiu.app.destiny.ui.CaseEditScreen
 import zhiqiu.app.destiny.ui.CaseNoteSection
+import zhiqiu.app.destiny.ui.DraggableAddFab
 import zhiqiu.app.destiny.ui.SimpleCaseDetail
 import zhiqiu.app.destiny.ui.ProfileListScreen
 import zhiqiu.app.destiny.ui.books.BookshelfScreen
@@ -110,7 +112,18 @@ private val MotionEaseStandard = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 private val MotionEaseAccelerate = CubicBezierEasing(0.4f, 0f, 1f, 1f)
 private val MotionEaseDecelerate = CubicBezierEasing(0f, 0f, 0.2f, 1f)
 
+private const val FabOffsetPrefKey = "ui.fab_offset"
+
+private fun parseFabOffset(raw: String): Offset? {
+    val parts = raw.split(',')
+    if (parts.size != 2) return null
+    val x = parts[0].toFloatOrNull() ?: return null
+    val y = parts[1].toFloatOrNull() ?: return null
+    return Offset(x, y)
+}
+
 private object Routes {
+    const val Features = "features"
     const val List = "list"
     const val Add = "add"
     const val Edit = "edit/{profileId}"
@@ -200,9 +213,8 @@ fun App(
     val toastState = rememberOinkToastState()
     val dockBackdrop = rememberLiquidBackdrop()
     val dockItems = listOf(
-        DockItem(Routes.List, AppStrings.t("dock_home"), FeatherIcons.Home),
-        DockItem(Routes.Books, AppStrings.bookshelf, FeatherIcons.BookOpen),
-        DockItem(Routes.Settings, AppStrings.settings, FeatherIcons.Settings),
+        DockItem(Routes.Features, AppStrings.t("dock_features"), FeatherIcons.Grid),
+        DockItem(Routes.List, AppStrings.t("dock_archive"), FeatherIcons.FileText),
     )
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
@@ -212,7 +224,7 @@ fun App(
     }
     // 存档后立刻跳详情时，observeAll 的 Flow 可能还没发新值，先用它兜底。
     var justSaved by remember { mutableStateOf<Profile?>(null) }
-    var archiveGroup by rememberSaveable { mutableStateOf(CaseType.DIVINATION_GROUP) }
+    var archiveGroup by rememberSaveable { mutableStateOf(CaseType.LIFE) }
     var archiveReset by rememberSaveable { mutableIntStateOf(0) }
     val savingDivinations = remember { mutableSetOf<String>() }
     // 主页(Routes.List)是导航栈根，永不 pop；防止连点返回把主页 pop 掉导致白屏。
@@ -231,7 +243,7 @@ fun App(
                     archiveGroup = CaseType.DIVINATION_GROUP
                     archiveReset++
                     navController.navigate(Routes.chart(saved.id)) {
-                        popUpTo(Routes.List)
+                        popUpTo(Routes.Features)
                         launchSingleTop = true
                     }
                 }
@@ -262,9 +274,16 @@ fun App(
     var revealToDark by remember { mutableStateOf(false) }
     val revealProgress = remember { Animatable(0f) }
     val themeScope = rememberCoroutineScope()
+    var fabOffset by remember { mutableStateOf<Offset?>(null) }
     LaunchedEffect(readerStore) {
         colorMode = DestinyColorMode.fromPref(readerStore.get(DestinyColorMode.PrefKey))
+        fabOffset = readerStore.get(FabOffsetPrefKey)?.let(::parseFabOffset)
         colorModeReady = true
+    }
+
+    fun saveFabOffset(offset: Offset) {
+        fabOffset = offset
+        readerStore.put(FabOffsetPrefKey, "${offset.x},${offset.y}")
     }
 
     fun setColorMode(mode: DestinyColorMode) {
@@ -318,7 +337,7 @@ fun App(
                         .safeDrawingPadding()
                         .imePadding(),
                     navController = navController,
-                    startDestination = Routes.List,
+                    startDestination = Routes.Features,
                     enterTransition = {
                         fadeIn(
                             animationSpec = tween(MotionDurationMedium, easing = MotionEaseStandard),
@@ -352,6 +371,20 @@ fun App(
                         )
                     },
                 ) {
+                composable(Routes.Features) {
+                    FeaturesScreen(
+                        bottomInset = GlassDockContentInset,
+                        onOpenLiuyao = { navController.navigate(Routes.Liuyao) },
+                        onOpenXiaoLiuRen = { navController.navigate(Routes.XiaoLiuRen) },
+                        onOpenMeiHua = { navController.navigate(Routes.MeiHua) },
+                        onOpenQimen = { navController.navigate(Routes.Qimen) },
+                        onOpenYangZhai = { navController.navigate(Routes.YangZhai) },
+                        onOpenBooks = { navController.navigate(Routes.Books) },
+                        onOpenSettings = { navController.navigate(Routes.Settings) },
+                        colorMode = colorMode,
+                        onToggleColorMode = { origin -> requestThemeToggle(origin) },
+                    )
+                }
                 composable(Routes.List) {
                     ProfileListScreen(
                         bottomInset = GlassDockContentInset,
@@ -359,7 +392,6 @@ fun App(
                         group = archiveGroup,
                         onGroupChange = { archiveGroup = it },
                         archiveReset = archiveReset,
-                        onAdd = { navController.navigate(Routes.Add) },
                         onOpen = { profile ->
                             navController.navigate(Routes.chart(profile.id))
                         },
@@ -369,12 +401,6 @@ fun App(
                         onExportBackup = { password -> repository.exportBackupBytes(password) },
                         onImportBackup = { bytes, password -> repository.importBackupBytes(bytes, password) },
                         sharing = sharing,
-                        onOpenBooks = { navController.navigate(Routes.Books) },
-                        onOpenLiuyao = { navController.navigate(Routes.Liuyao) },
-                        onOpenXiaoLiuRen = { navController.navigate(Routes.XiaoLiuRen) },
-                        onOpenMeiHua = { navController.navigate(Routes.MeiHua) },
-                        onOpenQimen = { navController.navigate(Routes.Qimen) },
-                        onOpenYangZhai = { navController.navigate(Routes.YangZhai) },
                         onOpenSettings = { navController.navigate(Routes.Settings) },
                         colorMode = colorMode,
                         onToggleColorMode = { origin -> requestThemeToggle(origin) },
@@ -383,7 +409,6 @@ fun App(
                 }
                 composable(Routes.Settings) {
                     SettingsScreen(
-                        bottomInset = GlassDockContentInset,
                         colorMode = colorMode,
                         onColorModeChange = { setColorMode(it) },
                         onBack = { goBack() },
@@ -537,7 +562,6 @@ fun App(
                 }
                 composable(Routes.Books) {
                     BookshelfScreen(
-                        bottomInset = GlassDockContentInset,
                         onBack = { goBack() },
                         onOpen = { bookId -> navController.navigate(Routes.reader(bookId)) },
                         readerStore = readerStore,
@@ -762,6 +786,7 @@ fun App(
                     }
                 }
             }
+            NativeTitleBar(colorMode)
             ThemeRevealOverlay(
                 oldColor = oldThemePage,
                 origin = revealOrigin,
@@ -778,11 +803,19 @@ fun App(
                     onSelect = { route ->
                         if (route != currentRoute) {
                             navController.navigate(route) {
-                                popUpTo(Routes.List)
+                                popUpTo(Routes.Features)
                                 launchSingleTop = true
                             }
                         }
                     },
+                )
+            }
+            if (showDock) {
+                DraggableAddFab(
+                    savedOffset = fabOffset,
+                    onOffsetChange = ::saveFabOffset,
+                    onClick = { navController.navigate(Routes.Add) },
+                    bottomInset = GlassDockContentInset,
                 )
             }
             OinkToastHost(state = toastState, modifier = Modifier.fillMaxSize())

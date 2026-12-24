@@ -28,7 +28,6 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import zhiqiu.app.destiny.oinkcompat.AlertDialog
-import zhiqiu.app.destiny.oinkcompat.Button
 import zhiqiu.app.destiny.oinkcompat.DropdownMenu
 import zhiqiu.app.destiny.oinkcompat.DropdownMenuItem
 import zhiqiu.app.destiny.oinkcompat.ExperimentalMaterial3Api
@@ -72,14 +71,9 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
-import compose.icons.feathericons.BookOpen
 import compose.icons.feathericons.Aperture
-import compose.icons.feathericons.Grid
-import compose.icons.feathericons.Compass
-import compose.icons.feathericons.Home
 import compose.icons.feathericons.Sliders
 import compose.icons.feathericons.Download
-import compose.icons.feathericons.Hexagon
 import compose.icons.feathericons.Link
 import compose.icons.feathericons.Search
 import compose.icons.feathericons.Share2
@@ -112,8 +106,6 @@ import zhiqiu.app.destiny.time.timeIndexLabel
 import zhiqiu.app.destiny.oinkcompat.Checkbox
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.ImeAction
-import zhiqiu.app.destiny.ui.components.DestinyCard
-import zhiqiu.app.destiny.ui.components.DestinyChip
 import zhiqiu.app.destiny.ui.components.DestinyInputField
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 
@@ -157,18 +149,11 @@ fun ProfileListScreen(
     group: String,
     onGroupChange: (String) -> Unit,
     archiveReset: Int,
-    onAdd: () -> Unit,
     onOpen: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
     onExportBackup: suspend (password: String?) -> ByteArray,
     onImportBackup: suspend (bytes: ByteArray, password: String?) -> Unit,
     sharing: BackupSharing,
-    onOpenBooks: () -> Unit = {},
-    onOpenLiuyao: () -> Unit = {},
-    onOpenXiaoLiuRen: () -> Unit = {},
-    onOpenMeiHua: () -> Unit = {},
-    onOpenQimen: () -> Unit = {},
-    onOpenYangZhai: () -> Unit = {},
     onOpenSettings: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     colorMode: DestinyColorMode = DestinyColorMode.Light,
@@ -222,13 +207,8 @@ fun ProfileListScreen(
             modifier = Modifier.widthIn(max = 760.dp).fillMaxSize().align(Alignment.TopCenter),
         ) {
             DestinyTopBar(
-                title = AppStrings.t("home_title"),
+                title = AppStrings.t("dock_archive"),
                 actions = {
-                    TipIconButton(
-                        icon = FeatherIcons.Home,
-                        contentDescription = AppStrings.yangzhai,
-                        onClick = onOpenYangZhai,
-                    )
                     Box(modifier = Modifier.onGloballyPositioned { themeButtonCoords = it }) {
                         TipIconButton(
                             icon = if (colorMode == DestinyColorMode.Dark) FeatherIcons.Sun else FeatherIcons.Moon,
@@ -246,6 +226,11 @@ fun ProfileListScreen(
                             },
                         )
                     }
+                    TipIconButton(
+                        icon = FeatherIcons.Settings,
+                        contentDescription = AppStrings.settings,
+                        onClick = onOpenSettings,
+                    )
                     Box {
                         TipIconButton(
                             icon = FeatherIcons.MoreVertical,
@@ -278,14 +263,6 @@ fun ProfileListScreen(
                                 linkImportMsg = ""
                                 showLinkImport = true
                             }
-                            MenuAction(FeatherIcons.BookOpen, AppStrings.bookshelf) {
-                                showMenu = false
-                                onOpenBooks()
-                            }
-                            MenuAction(FeatherIcons.Settings, AppStrings.settings) {
-                                showMenu = false
-                                onOpenSettings()
-                            }
                             MenuAction(FeatherIcons.Aperture, AppStrings.about) {
                                 showMenu = false
                                 onOpenAbout()
@@ -300,13 +277,8 @@ fun ProfileListScreen(
                     profiles = profiles,
                     group = group,
                     bottomInset = bottomInset,
-                    onAdd = onAdd,
                     onOpen = onOpen,
                     onDelete = { pendingDelete = it },
-                    onOpenLiuyao = onOpenLiuyao,
-                    onOpenXiaoLiuRen = onOpenXiaoLiuRen,
-                    onOpenMeiHua = onOpenMeiHua,
-                    onOpenQimen = onOpenQimen,
                 )
             }
         }
@@ -528,13 +500,8 @@ private fun ArchiveContent(
     profiles: List<Profile>,
     group: String,
     bottomInset: Dp,
-    onAdd: () -> Unit,
     onOpen: (Profile) -> Unit,
     onDelete: (Profile) -> Unit,
-    onOpenLiuyao: () -> Unit,
-    onOpenXiaoLiuRen: () -> Unit,
-    onOpenMeiHua: () -> Unit,
-    onOpenQimen: () -> Unit,
 ) {
     val isDivination = group == CaseType.DIVINATION_GROUP
     var query by rememberSaveable { mutableStateOf("") }
@@ -542,7 +509,6 @@ private fun ArchiveContent(
     var sortKey by rememberSaveable { mutableStateOf(SortKey.CREATED) }
     var ascending by rememberSaveable { mutableStateOf(false) }
     val groupProfiles = remember(profiles, group) { profiles.filter { CaseType.groupOf(it.caseType) == group } }
-    val counts = remember(groupProfiles) { groupProfiles.groupingBy { it.caseType }.eachCount() }
     val term = query.trim()
     val language = AppStrings.language
     val sorted = remember(groupProfiles, term, typeFilter, sortKey, ascending, language) {
@@ -563,47 +529,8 @@ private fun ArchiveContent(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp + bottomInset),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (isDivination) {
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ArchiveHeading(AppStrings.t("new_divination"))
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CastingTile(FeatherIcons.Hexagon, CaseType.LIUYAO, Modifier.weight(1f), onOpenLiuyao)
-                        CastingTile(FeatherIcons.Compass, CaseType.XIAOLIUREN, Modifier.weight(1f), onOpenXiaoLiuRen)
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        CastingTile(FeatherIcons.Aperture, CaseType.MEIHUA, Modifier.weight(1f), onOpenMeiHua)
-                        CastingTile(FeatherIcons.Grid, CaseType.QIMEN, Modifier.weight(1f), onOpenQimen)
-                    }
-                }
-            }
-        }
         item {
-            Column(
-                modifier = Modifier.padding(top = if (isDivination) 12.dp else 0.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        ArchiveHeading(AppStrings.t(if (isDivination) "divination_records" else "life_records"))
-                        Text(
-                            if (term.isNotEmpty() || typeFilter != null) {
-                                "${AppStrings.match} ${sorted.size} / ${groupProfiles.size}"
-                            } else {
-                                AppStrings.totalArchives(groupProfiles.size)
-                            },
-                            color = DestinyTheme.muted,
-                            fontSize = 12.sp,
-                        )
-                    }
-                    if (!isDivination) {
-                        Button(onClick = onAdd) { Text(AppStrings.newLifeCase) }
-                    }
-                }
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SearchBar(
                         query = query,
@@ -625,16 +552,30 @@ private fun ArchiveContent(
                         },
                     )
                 }
-                if (isDivination) {
-                    TypeFilterRow(
-                        current = typeFilter,
-                        types = CaseType.DIVINATION_TYPES,
-                        counts = counts,
-                        total = groupProfiles.size,
-                        onSelect = { typeFilter = it },
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (isDivination) {
+                        TypeFilterRow(
+                            modifier = Modifier.weight(1f),
+                            current = typeFilter,
+                            types = CaseType.DIVINATION_TYPES,
+                            onSelect = { typeFilter = it },
+                        )
+                    } else {
+                        Spacer(Modifier.weight(1f))
+                    }
+                    Text(
+                        if (term.isNotEmpty() || typeFilter != null) {
+                            "${AppStrings.match} ${sorted.size} / ${groupProfiles.size}"
+                        } else {
+                            AppStrings.totalArchives(groupProfiles.size)
+                        },
+                        color = DestinyTheme.muted,
+                        fontSize = 12.sp,
                     )
                 }
-
             }
         }
         if (sorted.isEmpty()) {
@@ -675,35 +616,6 @@ private fun Profile.matchesArchiveSearch(term: String): Boolean =
         (caseType != CaseType.BAZI &&
             (divinationQuestion().contains(term, ignoreCase = true) ||
                 divinationResult().contains(term, ignoreCase = true)))
-
-@Composable
-private fun ArchiveHeading(title: String) {
-    Text(title, color = DestinyTheme.ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
-}
-
-@Composable
-private fun CastingTile(icon: ImageVector, type: String, modifier: Modifier, onClick: () -> Unit) {
-    DestinyCard(
-        modifier = modifier.clickable(onClick = onClick, role = Role.Button),
-        shape = RoundedCornerShape(12.dp),
-    ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 14.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(9.dp),
-        ) {
-            Icon(icon, contentDescription = null, tint = DestinyTheme.accent, modifier = Modifier.size(19.dp))
-            Text(
-                AppStrings.caseTypeLabel(type),
-                color = DestinyTheme.ink,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
 
 @Composable
 private fun MenuAction(icon: ImageVector, text: String, onClick: () -> Unit) {
@@ -769,7 +681,7 @@ private fun GroupTabRow(current: String, onSelect: (String) -> Unit) {
             .background(theme.panel, shape).padding(4.dp).selectableGroup(),
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        listOf(CaseType.DIVINATION_GROUP to AppStrings.divination, CaseType.LIFE to AppStrings.lifeCase)
+        listOf(CaseType.LIFE to AppStrings.archive, CaseType.DIVINATION_GROUP to AppStrings.t("divination_tab"))
             .forEach { (group, label) ->
                 val selected = group == current
                 Box(
@@ -796,24 +708,36 @@ private fun TypeFilterRow(
     modifier: Modifier = Modifier,
     current: String?,
     types: List<String>,
-    counts: Map<String, Int>,
-    total: Int,
     onSelect: (String?) -> Unit,
 ) {
+    val theme = DestinyTheme
     Row(
         modifier = modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        horizontalArrangement = Arrangement.spacedBy(18.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         val options = listOf(null) + types
         options.forEach { type ->
             val label = if (type == null) AppStrings.all else AppStrings.caseTypeLabel(type)
             val active = type == current
-            val count = if (type == null) total else (counts[type] ?: 0)
-            DestinyChip(
-                text = "$label $count",
-                selected = active,
-                onClick = { onSelect(type) },
-            )
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.clickable(onClick = { onSelect(type) }),
+            ) {
+                Text(
+                    label,
+                    color = if (active) theme.accent else theme.muted,
+                    fontSize = 13.sp,
+                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
+                )
+                Spacer(Modifier.height(5.dp))
+                Box(
+                    Modifier
+                        .size(width = 18.dp, height = 2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                        .background(if (active) theme.accent else Color.Transparent),
+                )
+            }
         }
     }
 }
@@ -861,17 +785,15 @@ private fun SortButton(
 
 @Composable
 private fun EmptyState(title: String, hint: String?, onReset: (() -> Unit)?) {
-    DestinyCard(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 22.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            if (hint != null) Text(hint, color = DestinyTheme.muted, fontSize = 13.sp)
-            if (onReset != null) {
-                TextButton(onClick = onReset) { Text(AppStrings.resetFilter) }
-            }
+    Column(
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 36.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        if (hint != null) Text(hint, color = DestinyTheme.muted, fontSize = 13.sp)
+        if (onReset != null) {
+            TextButton(onClick = onReset) { Text(AppStrings.resetFilter) }
         }
     }
 }
@@ -890,35 +812,47 @@ private fun DivinationRow(profile: Profile, onClick: () -> Unit, onDelete: () ->
             "${dateTime.date} ${dateTime.hour.toString().padStart(2, '0')}:${dateTime.minute.toString().padStart(2, '0')}"
         }
     }
-    val shape = RoundedCornerShape(16.dp)
-    Row(
-        modifier = Modifier.fillMaxWidth().clip(shape).background(theme.card)
-            .border(1.dp, theme.line, shape).clickable(onClick = onClick, role = Role.Button)
-            .padding(start = 14.dp, end = 6.dp, top = 11.dp, bottom = 11.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(
-                listOfNotNull(type, savedAt).joinToString("  ·  "),
-                color = theme.accent,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                title,
-                color = theme.ink,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-            detail.forEach {
-                Text(it, color = theme.muted, fontSize = 13.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick, role = Role.Button)
+                .padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    title,
+                    color = theme.ink,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    listOfNotNull(type, savedAt).joinToString("  ·  "),
+                    color = theme.muted,
+                    fontSize = 12.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (detail.isNotEmpty()) {
+                    Text(
+                        detail.first(),
+                        color = theme.muted,
+                        fontSize = 13.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
+            RecordActions(onDelete = onDelete)
         }
-        RecordActions(onDelete = onDelete)
+        RowDivider()
     }
+}
+
+@Composable
+private fun RowDivider() {
+    Box(Modifier.fillMaxWidth().height(1.dp).background(DestinyTheme.line.copy(alpha = 0.55f)))
 }
 
 @Composable
@@ -948,82 +882,79 @@ private fun ProfileRow(
 ) {
     val theme = DestinyTheme
     val accentBg = if (profile.gender == "女") theme.female else theme.male
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(theme.card)
-            .border(1.dp, theme.line.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick)
-            .padding(start = 14.dp, end = 6.dp, top = 12.dp, bottom = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Box(
-            modifier = Modifier
-                .size(38.dp)
-                .clip(CircleShape)
-                .background(accentBg.copy(alpha = 0.14f)),
-            contentAlignment = Alignment.Center,
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                (profile.name.ifBlank { "未" }).take(1),
-                color = accentBg,
-                fontSize = 16.sp,
-                fontWeight = FontWeight.SemiBold,
-            )
-        }
-        Spacer(modifier = Modifier.width(12.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                modifier = Modifier
+                    .size(38.dp)
+                    .clip(CircleShape)
+                    .background(accentBg.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
                 Text(
-                    profile.name.ifBlank { AppStrings.unnamed },
-                    color = theme.ink,
-                    fontSize = 15.sp,
+                    (profile.name.ifBlank { "未" }).take(1),
+                    color = accentBg,
+                    fontSize = 16.sp,
                     fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
                 )
-                if (profile.gender.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(6.dp))
+            }
+            Spacer(modifier = Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        profile.gender,
-                        color = if (profile.gender == "女") theme.female else theme.male,
-                        fontSize = 11.sp,
+                        profile.name.ifBlank { AppStrings.unnamed },
+                        color = theme.ink,
+                        fontSize = 15.sp,
                         fontWeight = FontWeight.SemiBold,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(4.dp))
-                            .background(
-                                (if (profile.gender == "女") theme.female else theme.male)
-                                    .copy(alpha = 0.10f)
-                            )
-                            .padding(horizontal = 5.dp, vertical = 1.dp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (profile.gender.isNotBlank()) {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            profile.gender,
+                            color = if (profile.gender == "女") theme.female else theme.male,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(4.dp))
+                                .background(
+                                    (if (profile.gender == "女") theme.female else theme.male)
+                                        .copy(alpha = 0.10f)
+                                )
+                                .padding(horizontal = 5.dp, vertical = 1.dp),
+                        )
+                    }
+                    if (profile.groupName.isNotBlank() && profile.groupName != "默认") {
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("· ${profile.groupName}", color = theme.muted, fontSize = 11.sp)
+                    }
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+                val subtitle = if (profile.birthday.isNotBlank()) {
+                    "${profile.solarDateDisplay.ifBlank { profile.birthday }} · ${timeIndexLabel(profile.timeIndex)}"
+                } else {
+                    profile.note.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("【占问】")?.take(40)
+                        ?: AppStrings.caseTypeLabel(profile.caseType)
+                }
+                Text(subtitle, color = theme.muted, fontSize = 12.sp)
+                if (profile.baziSummary.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Text(
+                        profile.baziSummary,
+                        color = theme.accent,
+                        fontSize = 12.sp,
+                        fontFamily = FontFamily.Monospace,
                     )
                 }
-                if (profile.groupName.isNotBlank() && profile.groupName != "默认") {
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("· ${profile.groupName}", color = theme.muted, fontSize = 11.sp)
-                }
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            val subtitle = if (profile.birthday.isNotBlank()) {
-                "${profile.solarDateDisplay.ifBlank { profile.birthday }} · ${timeIndexLabel(profile.timeIndex)}"
-            } else {
-                profile.note.lineSequence().firstOrNull { it.isNotBlank() }?.removePrefix("【占问】")?.take(40)
-                    ?: AppStrings.caseTypeLabel(profile.caseType)
-            }
-            Text(subtitle, color = theme.muted, fontSize = 12.sp)
-            if (profile.baziSummary.isNotBlank()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    profile.baziSummary,
-                    color = theme.accent,
-                    fontSize = 12.sp,
-                    fontFamily = FontFamily.Monospace,
-                )
-            }
+            RecordActions(onDelete = onDelete)
         }
-        RecordActions(onDelete = onDelete)
+        RowDivider()
     }
 }
 

@@ -13,6 +13,7 @@ private const val APP_NAME = "Destiny"
 fun main() {
     // AWT reads the macOS application menu name during initialization.
     val isMac = System.getProperty("os.name").startsWith("Mac")
+    val isWindows = System.getProperty("os.name").contains("Win", ignoreCase = true)
     if (isMac) {
         System.setProperty("apple.awt.application.name", APP_NAME)
     }
@@ -22,6 +23,7 @@ fun main() {
         Window(
             onCloseRequest = ::exitApplication,
             title = APP_NAME,
+            undecorated = isWindows,
         ) {
             val aboutOpen = remember { mutableStateOf(false) }
             DisposableEffect(Unit) {
