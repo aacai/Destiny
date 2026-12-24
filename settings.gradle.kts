@@ -2,6 +2,14 @@ rootProject.name = "Destiny"
 
 pluginManagement {
     repositories {
+        // 国内镜像优先，官方源保留在后兜底（镜像未同步的新版本会自动回源）。
+        maven("https://maven.aliyun.com/repository/public")
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/")
+        // Kuikly 定制 Kotlin（2.4.21-KBA-001）与 Kuikly 制品仅发布在腾讯源
+        maven("https://mirrors.tencent.com/nexus/repository/maven-tencent/")
+        maven("https://mirrors.tencent.com/nexus/repository/gradle-plugins/")
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")
@@ -16,6 +24,12 @@ pluginManagement {
 
 dependencyResolutionManagement {
     repositories {
+        // 同上：镜像在前、官方源在后，保证冷门依赖仍能回源。
+        maven("https://maven.aliyun.com/repository/public")
+        maven("https://maven.aliyun.com/repository/google")
+        maven("https://maven.aliyun.com/repository/gradle-plugin")
+        maven("https://mirrors.cloud.tencent.com/nexus/repository/maven-public/")
+        maven("https://mirrors.tencent.com/nexus/repository/maven-tencent/")
         google {
             mavenContent {
                 includeGroupAndSubgroups("androidx")

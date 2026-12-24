@@ -1,0 +1,7 @@
+{
+  "string": [
+    { "name": "module_desc", "value": "Destiny 鸿蒙入口模块" },
+    { "name": "EntryAbility_desc", "value": "Destiny" },
+    { "name": "EntryAbility_label", "value": "Destiny" }
+  ]
+}
