@@ -226,7 +226,8 @@ fun QizhengSection(
     ) {
         // 盘面置顶；盘制 / 干支 / 限运挪到下方多行展示
         BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
-            val baseSize = min(maxWidth, 560.dp)
+            val baseSize = min(maxWidth, 640.dp)
+            val wheelSize = (baseSize - 16.dp).coerceAtLeast(1.dp)
             var scale by remember { mutableFloatStateOf(1f) }
             var offset by remember { mutableStateOf(Offset.Zero) }
             val transformState = rememberTransformableState { zoom, pan, _ ->
@@ -237,8 +238,10 @@ fun QizhengSection(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(baseSize)
-                    .clip(RectangleShape)
-                    .background(Page)
+                    .clip(RoundedCornerShape(24.dp))
+                    .background(theme.card)
+                    .border(1.dp, theme.line, RoundedCornerShape(24.dp))
+                    .padding(8.dp)
                     .transformable(state = transformState)
                     .pointerInput(Unit) {
                         detectTapGestures(
@@ -267,7 +270,7 @@ fun QizhengSection(
                     darkTheme = dark,
                             themeConfig = qizhengThemeConfig,
                             chart = chart,
-                            size = baseSize,
+                            size = wheelSize,
                             xiuColors = if (xiuTintEnabled) xiuColors else null,
                             onXiuClick = { idx ->
                                 val cur = xiuColors[idx]

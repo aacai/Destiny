@@ -37,9 +37,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.kyant.backdrop.Backdrop
 import androidx.compose.ui.unit.sp
 import compose.icons.FeatherIcons
 import compose.icons.feathericons.BookOpen
@@ -80,6 +79,8 @@ fun ChartPagerScreen(
     profile: Profile,
     repository: ProfileRepository,
     onBack: () -> Unit,
+    backdrop: Backdrop,
+    wideLayout: Boolean = false,
     colorMode: DestinyColorMode = DestinyColorMode.Light,
     onColorModeChange: (DestinyColorMode) -> Unit = {},
     onSaveQizhengPanZhi: (String) -> Unit = {},
@@ -253,7 +254,7 @@ fun ChartPagerScreen(
                 },
             )
             HorizontalDivider(thickness = 0.5.dp, color = theme.line)
-            Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+            Box(modifier = Modifier.weight(1f).fillMaxWidth().padding(bottom = GlassDockContentInset)) {
                 // 只组合当前页：隐藏页不再参与重组/布局，避免切 Tab 时整棵盘面树跟着重组。
                 // 排盘结果由各模块自身的缓存/后台计算兜底，切回时几乎瞬时。
                 when (tab) {
@@ -326,61 +327,37 @@ fun ChartPagerScreen(
                     )
                 }
             }
-            HorizontalDivider(thickness = 0.5.dp, color = theme.line)
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(56.dp)
-                    .background(theme.page)
-                    .padding(horizontal = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val tabs = buildList {
-                    if (profile.birthday.isNotBlank()) {
-                        add(0 to ("八字" to FeatherIcons.BookOpen))
-                        add(1 to ("紫微" to FeatherIcons.Star))
-                        add(2 to ("七政" to FeatherIcons.Compass))
-                    }
-                    add(3 to ("批注" to FeatherIcons.FileText))
-                }
-                tabs.forEach { (idx, pair) ->
-                    val (label, icon) = pair
-                    val selected = tab == idx
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .clickable {
-                                // 进批注 Tab 时关掉 Sheet 并 flush
-                                if (idx == 3 && sheetOpen) {
-                                    noteState.flush()
-                                    sheetOpen = false
-                                }
-                                tab = idx
-                            }
-                            .padding(vertical = 6.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                    ) {
-                        Icon(
-                            icon,
-                            contentDescription = label,
-                            tint = if (selected) theme.accent else theme.muted,
-                        )
-                        Text(
-                            label,
-                            color = if (selected) theme.accent else theme.muted,
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        )
-                    }
-                }
-            }
         }
+        val dockItems = buildList {
+            if (profile.birthday.isNotBlank()) {
+                add(DockItem("0", "八字", FeatherIcons.BookOpen))
+                add(DockItem("1", "紫微", FeatherIcons.Star))
+                add(DockItem("2", "七政", FeatherIcons.Compass))
+            }
+            add(DockItem("3", "批注", FeatherIcons.FileText))
+        }
+        GlassDock(
+            modifier = Modifier.align(Alignment.BottomCenter),
+            backdrop = null,
+            items = dockItems,
+            current = tab.toString(),
+            wideLayout = wideLayout,
+            applyWindowInsets = false,
+            onSelect = { route ->
+                val idx = route.toIntOrNull() ?: return@GlassDock
+                // 进批注 Tab 时关掉 Sheet 并 flush
+                if (idx == 3 && sheetOpen) {
+                    noteState.flush()
+                    sheetOpen = false
+                }
+                tab = idx
+            },
+        )
         if (tab in 0..2 && !sheetOpen && profile.birthday.isNotBlank() && fabVisible) {
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp, bottom = 72.dp)
+                    .padding(end = 16.dp, bottom = GlassDockContentInset + 8.dp)
                     .size(56.dp)
                     .shadow(
                         elevation = 8.dp,

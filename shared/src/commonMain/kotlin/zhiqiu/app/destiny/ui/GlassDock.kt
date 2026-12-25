@@ -47,18 +47,23 @@ internal val GlassDockContentInset = WideDockItemHeight + DockInnerPadding * 2 +
 
 @Composable
 internal fun GlassDock(
-    backdrop: Backdrop,
+    backdrop: Backdrop?,
     items: List<DockItem>,
     current: String?,
     onSelect: (String) -> Unit,
     wideLayout: Boolean = false,
+    applyWindowInsets: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     val colors = DestinyTheme
     val itemHeight = if (wideLayout) WideDockItemHeight else DockItemHeight
     LiquidGlassPill(
         modifier = modifier
-            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .then(
+                if (applyWindowInsets) {
+                    Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+                } else Modifier,
+            )
             .padding(start = 12.dp, end = 12.dp, bottom = DockBottomMargin)
             .widthIn(max = if (wideLayout) 640.dp else 328.dp)
             .fillMaxWidth(),

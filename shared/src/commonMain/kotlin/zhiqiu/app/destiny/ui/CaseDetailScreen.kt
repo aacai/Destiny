@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -25,11 +24,14 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import zhiqiu.app.destiny.oinkcompat.Button
 import zhiqiu.app.destiny.oinkcompat.HorizontalDivider
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.oinkcompat.TextButton
 import zhiqiu.app.destiny.i18n.AppStrings
+import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyControlCorner
+import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
+import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
 /** 占卜案例的通用只读详情：标题 + 若干「标签→内容」行。梅花/奇门等暂无专用盘时复用。 */
@@ -45,43 +47,31 @@ fun SimpleCaseDetail(
             .fillMaxSize()
             .background(DestinyTheme.page)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IosBackButton(onClick = onBack)
-            Text(
-                title,
-                color = DestinyTheme.ink,
-                fontSize = 17.sp,
-                fontWeight = androidx.compose.ui.text.font.FontWeight.Bold,
-                maxLines = 1,
-                modifier = Modifier.weight(1f),
-            )
-            if (onEdit != null) {
-                TextButton(onClick = onEdit) { Text(AppStrings.edit, color = DestinyTheme.accent, fontSize = 14.sp) }
-            }
-        }
+        DestinyTopBar(
+            title = title,
+            navigationIcon = { IosBackButton(onClick = onBack) },
+            actions = {
+                if (onEdit != null) {
+                    TextButton(onClick = onEdit) { Text(AppStrings.edit, color = DestinyTheme.accent, fontSize = 14.sp) }
+                }
+            },
+        )
         HorizontalDivider(thickness = 0.5.dp, color = DestinyTheme.line)
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 16.dp),
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(DestinyTheme.card)
-                    .padding(16.dp),
-            ) {
-                rows.forEach { (label, value) ->
-                    Text(label, color = DestinyTheme.muted, fontSize = 11.sp)
-                    Spacer(modifier = Modifier.height(2.dp))
-                    Text(value, color = DestinyTheme.ink, fontSize = 14.sp)
-                    Spacer(modifier = Modifier.height(12.dp))
+            DestinyCard(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.fillMaxWidth().padding(16.dp)) {
+                    rows.forEach { (label, value) ->
+                        Text(label, color = DestinyTheme.muted, fontSize = 11.sp)
+                        Spacer(modifier = Modifier.height(2.dp))
+                        Text(value, color = DestinyTheme.ink, fontSize = 14.sp)
+                        Spacer(modifier = Modifier.height(12.dp))
+                    }
                 }
             }
         }
@@ -112,13 +102,11 @@ fun CaseNoteSection(
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 120.dp)
-            .clip(RoundedCornerShape(10.dp))
+            .clip(DestinyControlCorner)
             .background(c.card)
             .padding(12.dp),
     )
     Spacer(modifier = Modifier.height(8.dp))
-    Button(onClick = { onSaveNote(draft) }) {
-        Text(AppStrings.saveNote, fontSize = 13.sp)
-    }
+    DestinyPrimaryButton(text = AppStrings.saveNote, onClick = { onSaveNote(draft) })
     Spacer(modifier = Modifier.height(16.dp))
 }

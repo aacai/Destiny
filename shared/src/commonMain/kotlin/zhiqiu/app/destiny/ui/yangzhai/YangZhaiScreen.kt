@@ -52,8 +52,7 @@ import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.ui.IosBackButton
 import zhiqiu.app.destiny.ui.books.ReaderStore
-import zhiqiu.app.destiny.ui.components.DestinyChip
-import zhiqiu.app.destiny.ui.components.DestinyGhostButton
+import zhiqiu.app.destiny.ui.components.DestinyControlCorner
 import zhiqiu.app.destiny.ui.components.DestinyInputField
 import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
@@ -80,7 +79,6 @@ fun YangZhaiScreen(
     Column(modifier = Modifier.fillMaxSize().background(theme.page)) {
         DestinyTopBar(
             title = AppStrings.yangzhai,
-            subtitle = AppStrings.yangzhaiSubtitle,
             navigationIcon = { IosBackButton(onClick = onBack) },
         )
         YangZhaiContent(repository)
@@ -113,31 +111,34 @@ private fun YangZhaiContent(repository: YangZhaiRepository) {
         modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
     ) {
         Spacer(Modifier.height(16.dp))
-        SectionHeading(AppStrings.baguaGrid, AppStrings.baguaGridHint)
-        Spacer(Modifier.height(16.dp))
         BaguaGrid(layout) { selectedIndex = it }
 
-        Spacer(Modifier.height(32.dp))
+        Spacer(Modifier.height(24.dp))
+        Text(
+            AppStrings.baguaGridHint,
+            color = DestinyTheme.muted,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(horizontal = 16.dp),
+        )
+
+        Spacer(Modifier.height(24.dp))
         Column(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             PrimaryButton(
                 text = AppStrings.viewAnalysis,
                 modifier = Modifier.fillMaxWidth(),
                 icon = FeatherIcons.FileText,
             ) { showAnalysis = true }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                GhostButton(
-                    text = AppStrings.saveAs,
-                    modifier = Modifier.weight(1f),
-                    icon = FeatherIcons.Save,
-                ) { showSave = true }
-                GhostButton(
-                    text = AppStrings.loadHome,
-                    modifier = Modifier.weight(1f),
-                    icon = FeatherIcons.Download,
-                ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                SmallAction(AppStrings.saveAs, DestinyTheme.muted, FeatherIcons.Save) { showSave = true }
+                Spacer(Modifier.width(24.dp))
+                SmallAction(AppStrings.loadHome, DestinyTheme.muted, FeatherIcons.Download) {
                     scope.launch {
                         archives = repository.listArchives()
                         showArchive = true
@@ -200,19 +201,6 @@ private fun applySelection(layout: LayoutMap, idx: Int, members: List<String>): 
         if (i == idx) list else list.filter { it !in unique }
     }
     return if (members.isEmpty()) cleaned - idx else cleaned + (idx to members)
-}
-
-@Composable
-private fun SectionHeading(title: String, hint: String) {
-    val theme = DestinyTheme
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(title, color = theme.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.weight(1f))
-        Text(hint, color = theme.muted, fontSize = 12.sp)
-    }
 }
 
 @Composable
@@ -474,7 +462,7 @@ private fun YangZhaiDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 24.dp)
                     .clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(20.dp),
+                shape = YangZhaiCardShape,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -520,12 +508,26 @@ private fun SelectChip(
     selected: Boolean,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
-) = DestinyChip(
-    text = text,
-    selected = selected,
-    modifier = modifier,
-    onClick = onClick,
-)
+) {
+    val theme = DestinyTheme
+    val shape = DestinyControlCorner
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(if (selected) theme.accent else theme.panel)
+            .border(1.dp, if (selected) theme.accent else theme.line, shape)
+            .clickable(onClick = onClick)
+            .padding(vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (selected) Color.White else theme.ink,
+            fontSize = 15.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+        )
+    }
+}
 
 @Composable
 private fun Pill(text: String) {
@@ -551,19 +553,6 @@ private fun PrimaryButton(
     text = text,
     modifier = modifier,
     enabled = enabled,
-    icon = icon,
-    onClick = onClick,
-)
-
-@Composable
-private fun GhostButton(
-    text: String,
-    modifier: Modifier = Modifier,
-    icon: ImageVector? = null,
-    onClick: () -> Unit,
-) = DestinyGhostButton(
-    text = text,
-    modifier = modifier,
     icon = icon,
     onClick = onClick,
 )
@@ -597,16 +586,29 @@ private fun RowScope.DialogButton(
 }
 
 @Composable
-private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {
-    Text(
-        text = text,
-        color = color,
-        fontSize = 12.sp,
-        fontWeight = FontWeight.Medium,
+private fun SmallAction(
+    text: String,
+    color: Color,
+    icon: ImageVector? = null,
+    onClick: () -> Unit,
+) {
+    Row(
         modifier = Modifier
             .clickable(onClick = onClick)
-            .padding(horizontal = 6.dp, vertical = 4.dp),
-    )
+            .padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (icon != null) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = color,
+                modifier = Modifier.size(15.dp),
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(text, color = color, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+    }
 }
 
 @Composable

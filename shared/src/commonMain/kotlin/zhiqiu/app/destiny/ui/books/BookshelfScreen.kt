@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.IconButton
 import zhiqiu.app.destiny.oinkcompat.Text
@@ -114,7 +113,7 @@ private fun BookCover(
                     Brush.verticalGradient(
                         listOf(Color(meta.coverFrom), Color(meta.coverTo)),
                     ),
-                    RoundedCornerShape(8.dp),
+                    zhiqiu.app.destiny.ui.components.DestinyCardCorner,
                 )
                 .padding(14.dp),
         ) {

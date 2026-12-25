@@ -206,7 +206,7 @@ fun AlertDialog(
     dismissButton: @Composable () -> Unit = {},
     title: @Composable () -> Unit = {},
     text: @Composable () -> Unit = {},
-    shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+    shape: androidx.compose.ui.graphics.Shape = androidx.compose.foundation.shape.RoundedCornerShape(18.dp),
     containerColor: Color = Color.Unspecified,
     tonalElevation: androidx.compose.ui.unit.Dp = 0.dp,
     titleContentColor: Color = Color.Unspecified,

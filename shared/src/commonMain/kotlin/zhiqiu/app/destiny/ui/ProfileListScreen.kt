@@ -104,6 +104,8 @@ import zhiqiu.app.destiny.oinkcompat.Checkbox
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.ImeAction
 import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyControlCorner
+import zhiqiu.app.destiny.ui.components.DestinyDialogButtonSurface
 import zhiqiu.app.destiny.ui.components.DestinyInputField
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 
@@ -297,17 +299,17 @@ fun ProfileListScreen(
                 )
             },
             confirmButton = {
-                TextButton(
-                    onClick = {
-                        pendingDelete = null
-                        onDelete(profile)
-                    },
-                ) { Text(AppStrings.delete, color = DestinyTheme.danger) }
+                DestinyDialogButtonSurface(
+                    text = AppStrings.delete,
+                    primary = true,
+                    danger = true,
+                ) {
+                    pendingDelete = null
+                    onDelete(profile)
+                }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text(AppStrings.cancel, color = DestinyTheme.muted)
-                }
+                DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false) { pendingDelete = null }
             },
         )
     }
@@ -408,7 +410,7 @@ private fun ExportDialog(
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            TextButton(onClick = onClose) { Text(AppStrings.close, color = DestinyTheme.accent) }
+            DestinyDialogButtonSurface(text = AppStrings.close, primary = true, onClick = onClose)
         },
         title = { Text("导出数据", color = DestinyTheme.ink, fontWeight = FontWeight.Bold) },
         text = {
@@ -439,12 +441,12 @@ private fun ExportDialog(
                     }
                 }
                 Spacer(Modifier.height(10.dp))
-                TextButton(
-                    onClick = { onExport(password) },
+                DestinyDialogButtonSurface(
+                    text = "导出为文件",
+                    primary = true,
                     enabled = !encrypt || password.isNotBlank(),
-                ) {
-                    Text("导出为文件", color = DestinyTheme.accent)
-                }
+                    onClick = { onExport(password) },
+                )
                 if (message.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(message, fontSize = 12.sp, color = DestinyTheme.accent)
@@ -464,7 +466,7 @@ private fun ImportDialog(
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            TextButton(onClick = onClose) { Text(AppStrings.cancel, color = DestinyTheme.muted) }
+            DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false, onClick = onClose)
         },
         title = { Text("导入数据", color = DestinyTheme.ink, fontWeight = FontWeight.Bold) },
         text = {
@@ -484,9 +486,7 @@ private fun ImportDialog(
                     visualTransformation = PasswordVisualTransformation(),
                 )
                 Spacer(Modifier.height(10.dp))
-                TextButton(onClick = { onPickFile(password) }) {
-                    Text("选择文件导入", color = DestinyTheme.accent)
-                }
+                DestinyDialogButtonSurface(text = "选择文件导入", primary = true, onClick = { onPickFile(password) })
                 if (message.isNotBlank()) {
                     Spacer(Modifier.height(6.dp))
                     Text(message, fontSize = 12.sp, color = DestinyTheme.accent)
@@ -676,7 +676,7 @@ private fun SearchBar(
 @Composable
 private fun GroupTabRow(current: String, onSelect: (String) -> Unit) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DestinyControlCorner
     Row(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
             .background(theme.panel, shape).padding(4.dp).selectableGroup(),
@@ -983,15 +983,11 @@ private fun ShareDialog(
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            Row(verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 if (message.startsWith("https://")) {
-                    TextButton(onClick = onCopy) {
-                        Text("复制链接", color = DestinyTheme.accent)
-                    }
+                    DestinyDialogButtonSurface(text = "复制链接", primary = true, onClick = onCopy)
                 }
-                TextButton(onClick = onClose) {
-                    Text(AppStrings.close, color = DestinyTheme.accent)
-                }
+                DestinyDialogButtonSurface(text = AppStrings.close, primary = !message.startsWith("https://"), onClick = onClose)
             }
         },
         title = { Text(AppStrings.shareLink, color = DestinyTheme.ink, fontWeight = FontWeight.Bold) },
@@ -1078,7 +1074,7 @@ private fun LinkImportDialog(
     AlertDialog(
         onDismissRequest = onClose,
         confirmButton = {
-            TextButton(onClick = onClose) { Text(AppStrings.cancel, color = DestinyTheme.muted) }
+            DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false, onClick = onClose)
         },
         title = { Text(AppStrings.importLink, color = DestinyTheme.ink, fontWeight = FontWeight.Bold) },
         text = {

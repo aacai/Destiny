@@ -788,6 +788,8 @@ fun App(
                                 profile = profile,
                                 repository = repository,
                                 onBack = { goBack() },
+                                backdrop = dockBackdrop,
+                                wideLayout = wideLayout,
                                 colorMode = colorMode,
                                 onColorModeChange = ::setColorMode,
                                 onSaveQizhengPanZhi = { panZhi ->

@@ -4,6 +4,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -53,12 +54,7 @@ import zhiqiu.app.destiny.db.ProfileImage
 import zhiqiu.app.destiny.ui.note.NoteAttachmentStrip
 import zhiqiu.app.destiny.ui.note.NoteEditorState
 import zhiqiu.app.destiny.ui.note.NoteSaveStatusLabel
-
-private val SheetBg = Color(0xFF1E1C1A)
-private val SheetSurface = Color(0xFF2B2826)
-private val SheetInk = Color(0xFFF2EDE6)
-private val SheetMuted = Color(0xFF9A948C)
-private val SheetAccent = Color(0xFFC9A66B)
+import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
 private const val PEEK_FRACTION = 0.48f
 private const val EXPANDED_FRACTION = 0.96f
@@ -78,6 +74,10 @@ fun ChartMemoDrawer(
     onOpenFullMemo: () -> Unit,
     onClose: () -> Unit,
 ) {
+    val theme = DestinyTheme
+    val sheetBg = theme.page
+    val sheetMuted = theme.muted
+    val sheetAccent = theme.accent
     val scope = rememberCoroutineScope()
     var showAttachments by remember { mutableStateOf(false) }
     val fraction = remember { Animatable(PEEK_FRACTION) }
@@ -140,8 +140,10 @@ fun ChartMemoDrawer(
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
                 .fillMaxHeight(sheetHeightFraction.coerceIn(0.02f, 1f))
-                .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
-                .background(SheetBg),
+                .padding(horizontal = 12.dp, vertical = 12.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(sheetBg)
+                .border(1.dp, theme.line, RoundedCornerShape(26.dp)),
         ) {
             Column(
                 modifier = Modifier
@@ -166,11 +168,11 @@ fun ChartMemoDrawer(
                         .width(40.dp)
                         .height(4.dp)
                         .clip(RoundedCornerShape(2.dp))
-                        .background(SheetMuted.copy(alpha = 0.55f)),
+                        .background(sheetMuted.copy(alpha = 0.55f)),
                 )
                 Text(
                     text = if (expanded) "下滑可缩小" else "上拉全屏书写",
-                    color = SheetMuted,
+                    color = sheetMuted,
                     fontSize = 11.sp,
                     modifier = Modifier.padding(top = 6.dp),
                 )
@@ -185,13 +187,13 @@ fun ChartMemoDrawer(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         "写批注",
-                        color = SheetAccent,
+                        color = sheetAccent,
                         fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         chartLabel,
-                        color = SheetMuted,
+                        color = sheetMuted,
                         fontSize = 12.sp,
                         modifier = Modifier.padding(top = 1.dp),
                     )
@@ -204,12 +206,12 @@ fun ChartMemoDrawer(
                     Icon(
                         imageVector = if (expanded) FeatherIcons.ChevronDown else FeatherIcons.ChevronUp,
                         contentDescription = if (expanded) "缩小" else "全屏",
-                        tint = SheetMuted,
+                        tint = sheetMuted,
                         modifier = Modifier.size(20.dp),
                     )
                 }
                 TextButton(onClick = ::dismiss) {
-                    Text("完成", color = SheetAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text("完成", color = sheetAccent, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -244,19 +246,19 @@ fun ChartMemoDrawer(
                         Icon(
                             FeatherIcons.Image,
                             contentDescription = null,
-                            tint = SheetMuted,
+                            tint = sheetMuted,
                             modifier = Modifier.size(16.dp),
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
                             if (images.isEmpty()) "附图" else "附图（${images.size}）",
-                            color = SheetMuted,
+                            color = sheetMuted,
                             fontSize = 13.sp,
                         )
                     }
                     Text(
                         if (showAttachments) "收起" else "展开",
-                        color = SheetAccent,
+                        color = sheetAccent,
                         fontSize = 12.sp,
                     )
                 }
@@ -272,7 +274,7 @@ fun ChartMemoDrawer(
                     )
                     Text(
                         text = "管理全部分盘附图 →",
-                        color = SheetAccent,
+                        color = sheetAccent,
                         fontSize = 13.sp,
                         modifier = Modifier
                             .padding(top = 8.dp)
@@ -295,25 +297,27 @@ private fun NoteSheetBody(
     expanded: Boolean,
     modifier: Modifier = Modifier,
 ) {
+    val theme = DestinyTheme
     BasicTextField(
         value = draft,
         onValueChange = onDraftChange,
         modifier = modifier
-            .clip(RoundedCornerShape(10.dp))
-            .background(SheetSurface)
+            .clip(RoundedCornerShape(16.dp))
+            .background(theme.card)
+            .border(1.dp, theme.line, RoundedCornerShape(16.dp))
             .padding(16.dp),
         textStyle = TextStyle(
-            color = SheetInk,
+            color = theme.ink,
             fontSize = if (expanded) 17.sp else 16.sp,
             lineHeight = if (expanded) 28.sp else 26.sp,
         ),
-        cursorBrush = SolidColor(SheetAccent),
+        cursorBrush = SolidColor(theme.accent),
         decorationBox = { inner ->
             Box(Modifier.fillMaxSize()) {
                 if (draft.isEmpty()) {
                     Text(
                         "在这里写下命局要点、流年断语…\n上拉可全屏书写",
-                        color = SheetMuted,
+                        color = theme.muted,
                         fontSize = 16.sp,
                         lineHeight = 26.sp,
                     )

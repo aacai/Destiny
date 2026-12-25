@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +26,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
@@ -41,9 +41,11 @@ import zhiqiu.app.destiny.update.UpdateService
 import zhiqiu.app.destiny.update.CURRENT_APP_VERSION
 import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.oinkcompat.Text
-import zhiqiu.app.destiny.oinkcompat.TextButton
 import zhiqiu.app.destiny.ui.IosBackButton
 import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyCardCorner
+import zhiqiu.app.destiny.ui.components.DestinyControlCorner
+import zhiqiu.app.destiny.ui.components.DestinyDialogButton
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
@@ -55,6 +57,15 @@ import top.yukonga.miuix.kmp.basic.Text as MiuixText
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.theme.darkColorScheme
 import top.yukonga.miuix.kmp.theme.lightColorScheme
+
+private val SettingsCardShadow = Color(0x1A6B5E4B)
+
+private fun Modifier.settingsShadow() = shadow(
+    elevation = 8.dp,
+    shape = DestinyCardCorner,
+    ambientColor = SettingsCardShadow,
+    spotColor = SettingsCardShadow,
+)
 
 /** 设置页暂时只保留外观模式；语言设置不展示。 */
 @Composable
@@ -105,21 +116,21 @@ fun SettingsScreen(
                 .verticalScroll(rememberScrollState())
                 .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
         ) {
-            DestinyCard(modifier = Modifier.fillMaxWidth()) {
+            DestinyCard(modifier = Modifier.fillMaxWidth().settingsShadow()) {
                 ModeRow(
                     current = colorMode,
                     onClick = { showModeDialog = true },
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            DestinyCard(modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(16.dp))
+            DestinyCard(modifier = Modifier.fillMaxWidth().settingsShadow()) {
                 SkinRow(
                     current = themeSkin,
                     onClick = { showSkinDialog = true },
                 )
             }
-            Spacer(Modifier.height(12.dp))
-            DestinyCard(modifier = Modifier.fillMaxWidth()) {
+            Spacer(Modifier.height(16.dp))
+            DestinyCard(modifier = Modifier.fillMaxWidth().settingsShadow()) {
                 UpdateRow(
                     checking = checkingUpdate,
                     result = updateResult,
@@ -205,11 +216,11 @@ private fun UpdateDialog(
             contentAlignment = Alignment.Center,
         ) {
             DestinyCard(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).settingsShadow().clickable(enabled = false, onClick = {}),
+                shape = DestinyCardCorner,
             ) {
                 Column(Modifier.fillMaxWidth().padding(20.dp)) {
-                    Text("检查更新", color = DestinyTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("检查更新", color = DestinyTheme.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                     Spacer(Modifier.height(12.dp))
                     when {
                         checking -> Text("正在检查最新版本…", color = DestinyTheme.muted, fontSize = 14.sp)
@@ -220,15 +231,22 @@ private fun UpdateDialog(
                                 Spacer(Modifier.height(8.dp))
                                 Text(result.notes.take(500), color = DestinyTheme.muted, fontSize = 13.sp, lineHeight = 19.sp)
                             }
-                            Spacer(Modifier.height(12.dp))
-                            TextButton(onClick = { onDownload(result.downloadUrl) }) { Text("下载更新", color = DestinyTheme.accent) }
+                            Spacer(Modifier.height(16.dp))
+                            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                DestinyDialogButton(text = "下载更新", primary = true, onClick = { onDownload(result.downloadUrl) })
+                                DestinyDialogButton(text = AppStrings.close, primary = false, onClick = onClose)
+                            }
                         }
                         result is UpdateResult.Failed -> Text(result.message, color = DestinyTheme.muted, fontSize = 14.sp)
                         else -> Text("点击检查最新版本。", color = DestinyTheme.muted, fontSize = 14.sp)
                     }
-                    Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.End) {
-                        if (result is UpdateResult.Failed) TextButton(onClick = onRetry) { Text("重试", color = DestinyTheme.accent) }
-                        TextButton(onClick = onClose) { Text(AppStrings.close, color = DestinyTheme.accent) }
+                    if (result !is UpdateResult.Available) {
+                        Row(Modifier.fillMaxWidth().padding(top = 16.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (result is UpdateResult.Failed) {
+                                DestinyDialogButton(text = "重试", primary = false, onClick = onRetry)
+                            }
+                            DestinyDialogButton(text = AppStrings.close, primary = true, onClick = onClose)
+                        }
                     }
                 }
             }
@@ -296,8 +314,9 @@ private fun ModePickerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .settingsShadow()
                     .clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(22.dp),
+                shape = DestinyCardCorner,
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(18.dp),
@@ -329,7 +348,7 @@ private fun ModeOption(
     onClick: () -> Unit,
 ) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DestinyControlCorner
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -337,7 +356,7 @@ private fun ModeOption(
             .background(if (selected) theme.accent.copy(alpha = 0.14f) else theme.panel)
             .border(1.dp, if (selected) theme.accent else theme.line, shape)
             .clickable(onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 16.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Box(
@@ -360,7 +379,7 @@ private fun ModeOption(
         Text(
             text = title,
             color = if (selected) theme.accent else theme.ink,
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         )
     }
@@ -431,8 +450,9 @@ private fun SkinPickerDialog(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(horizontal = 24.dp, vertical = 20.dp)
+                    .settingsShadow()
                     .clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(22.dp),
+                shape = DestinyCardCorner,
             ) {
                 Column(modifier = Modifier.fillMaxWidth().padding(18.dp)) {
                     Text(

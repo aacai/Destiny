@@ -24,13 +24,14 @@ import destiny.shared.generated.resources.destiny_about_icon
 import org.jetbrains.compose.resources.painterResource
 import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.oinkcompat.Text
-import zhiqiu.app.destiny.oinkcompat.TextButton
+import zhiqiu.app.destiny.ui.components.DestinyCardCorner
+import zhiqiu.app.destiny.ui.components.DestinyDialogButtonSurface
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
 @Composable
 internal fun AboutDialog(onClose: () -> Unit) {
     val colors = DestinyTheme
-    val shape = RoundedCornerShape(24.dp)
+    val shape = DestinyCardCorner
     Dialog(onDismissRequest = onClose) {
         Column(
             modifier = Modifier
@@ -57,9 +58,7 @@ internal fun AboutDialog(onClose: () -> Unit) {
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(16.dp))
-            TextButton(onClick = onClose) {
-                Text(AppStrings.close, color = colors.accent)
-            }
+            DestinyDialogButtonSurface(text = AppStrings.close, primary = true, onClick = onClose)
         }
     }
 }

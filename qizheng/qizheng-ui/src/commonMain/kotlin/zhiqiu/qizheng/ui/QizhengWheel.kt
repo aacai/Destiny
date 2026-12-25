@@ -39,7 +39,6 @@ import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
 
-private val StarGreen = Color(0xFF2E7D32)
 private val Red = Color(0xFFC62828)
 private val MercuryMag = Color(0xFFC2185B)
 private val MoonTeal = Color(0xFF00897B)
@@ -264,11 +263,13 @@ fun QizhengWheel(
         drawShenShaRing(
             measurer, yearShen, rShenYOut, rShenYIn, tickUnit, ming, ::angOfLon, ::pt,
             palaceStart = ::palaceStart, fontScale = fontScale,
+            textColor = Ink,
         )
         // 4) 内侧神煞（日）
         drawShenShaRing(
             measurer, dayShen, rShenDOut, rShenDIn, tickUnit, ming, ::angOfLon, ::pt,
             palaceStart = ::palaceStart, fontScale = fontScale,
+            textColor = Ink,
         )
 
         // 5) 七政四余：黄道度刻度（画在星曜层内缘，明显）+ 星曜错开 + 引线连回真实刻度
@@ -307,7 +308,7 @@ fun QizhengWheel(
             val sortedStars = chart.stars.mapIndexed { i, s -> StarItem(i, s, angOfLon(s.longitude)) }
                 .sortedBy { it.angle }
             // 每颗星预测量文字，圈半径要能完整包住文字（文字外围画圈线）
-            val starLabelFs = fs(9)
+            val starLabelFs = fs(10)
             val labelStyle = TextStyle(fontSize = starLabelFs, fontWeight = FontWeight.Bold)
             val layouts = chart.stars.map { measurer.measure(it.label, labelStyle) }
             // 圈半径：取文字宽/高的一半再加内边距，保证文字不撑出圈
@@ -354,8 +355,8 @@ fun QizhengWheel(
                 val shownAng = adjMap[idx] ?: realAng   // 避让后的展示角
                 val p = pt(shownAng, rStarCenter)
                 val rad = labelRads.getOrElse(idx) { starRad }
-                val style = planetStyle(star.key, Paper)
-                val ringColor = if (style.badge) style.fill else StarGreen
+                val style = planetStyle(star.key, Paper, Ink)
+                val ringColor = if (style.badge) style.fill else Ink
 
                 // ★ 引线：从真实黄道角度（内圈刻度）连到侧方错位的圈边，指明该星真实落点
                 val pTick = pt(realAng, rTickBase + tickMaxLen * 0.62f)
@@ -369,10 +370,10 @@ fun QizhengWheel(
                 drawCircle(ringColor, 2f, pTick)
 
                 // 星曜文字外围的圈线：badge 星用彩色底+白圈线（配白字），
-                // 非 badge 星用白底+绿圈线（配绿字），避免白字白底看不见
+                // 非 badge 星用白底+深色圈线，避免小绿字在浅色盘面上发虚
                 drawCircle(if (style.badge) style.fill else Paper, rad, p)
                 drawCircle(
-                    if (style.badge) Color.White else StarGreen,
+                    if (style.badge) Color.White else Ink,
                     rad, p, style = Stroke(1.6f),
                 )
 
@@ -424,7 +425,7 @@ fun QizhengWheel(
             val a = angOfLon(mid)
             val layout = measurer.measure(
                 XiuTable.names()[idx],
-                TextStyle(fontSize = ringFs(rXiuOut, rXiuIn, 11), color = Ink, fontWeight = FontWeight.SemiBold),
+            TextStyle(fontSize = ringFs(rXiuOut, rXiuIn, 12), color = Ink, fontWeight = FontWeight.Bold),
             )
             drawRadialText(layout, pt(a, (rXiuOut + rXiuIn) / 2f), a)
         }
@@ -435,7 +436,7 @@ fun QizhengWheel(
             val palace = chart.palaces.firstOrNull { it.branch == MingGong.Branches[i] }
             val layout = measurer.measure(
                 palace?.name.orEmpty(),
-                TextStyle(fontSize = ringFs(rPalaceOut, rPalaceIn, 11), color = Ink, fontWeight = FontWeight.Medium),
+                TextStyle(fontSize = ringFs(rPalaceOut, rPalaceIn, 12), color = Ink, fontWeight = FontWeight.SemiBold),
             )
             drawRadialText(layout, pt(a, (rPalaceOut + rPalaceIn) / 2f), a)
         }
@@ -445,7 +446,7 @@ fun QizhengWheel(
             val a = angOfLon(palaceStart(i) + 15.0)
             val layout = measurer.measure(
                 PalaceGuaZhi.label(i),
-                TextStyle(fontSize = ringFs(rGuaOut, rGuaIn, 9), color = Ink, fontWeight = FontWeight.Medium),
+                TextStyle(fontSize = ringFs(rGuaOut, rGuaIn, 10), color = Ink, fontWeight = FontWeight.SemiBold),
             )
             drawRadialText(layout, pt(a, (rGuaOut + rGuaIn) / 2f), a)
         }
@@ -481,9 +482,10 @@ private fun DrawScope.drawShenShaRing(
     /** 宫 i 宫头经度（赤道制为赤经） */
     palaceStart: (Int) -> Double,
     fontScale: Float = 1f,
+    textColor: Color,
 ) {
     // 每宫神煞过多时要截断，否则 15° 扇区内文字互相压叠
-    val maxPerPalace = 2
+    val maxPerPalace = 1
     // 环的径向厚度决定竖排字号：厚度有限，字要小而清晰，且与相邻环留空隙
     val ringThickness = rOut - rIn
     for (i in 0 until 12) {
@@ -495,7 +497,7 @@ private fun DrawScope.drawShenShaRing(
         val aCenter = angOfLon(palaceStart(i) + 15.0)
 
         // 字号：竖排 2 字 + 上下留白，字高≈厚度的 1/3.4；上限收紧避免大屏过粗压环
-        val baseSp = (ringThickness / 3.4f / density).coerceIn(3.5f, 7.5f) * fontScale
+        val baseSp = (ringThickness / 3.1f / density).coerceIn(5f, 9f) * fontScale
         val fontSize = baseSp.sp
         val step = fontSize.toPx() * 1.05f
         val rMid = (rOut + rIn) / 2f
@@ -505,14 +507,14 @@ private fun DrawScope.drawShenShaRing(
             val a = aCenter - half + frac * (2.0 * half)
             drawRadialStacked(
                 measurer, name, a, rMid,
-                fontSize = fontSize, color = StarGreen, weight = FontWeight.Medium, pt,
+                fontSize = fontSize, color = textColor, weight = FontWeight.SemiBold, pt,
                 maxOuterR = rOut, minInnerR = rIn, stepPx = step,
             )
         }
         if (extra > 0) {
             val frac = (names.size + 0.5f) / n
             val a = aCenter - half + frac * (2.0 * half)
-            val layout = measurer.measure("·", TextStyle(fontSize = fontSize, color = StarGreen))
+            val layout = measurer.measure("·", TextStyle(fontSize = fontSize, color = textColor))
             drawRadialText(layout, pt(a, rMid), a)
         }
     }
@@ -641,15 +643,15 @@ private fun shortDelta(a0: Double, a1: Double): Double {
 
 private data class PlanetDraw(val badge: Boolean, val fill: Color, val text: Color)
 
-private fun planetStyle(key: String, paper: Color): PlanetDraw = when (key) {
+private fun planetStyle(key: String, paper: Color, neutralText: Color): PlanetDraw = when (key) {
     "水" -> PlanetDraw(true, MercuryMag, Color.White)
     "月" -> PlanetDraw(true, MoonTeal, Color.White)
     "日" -> PlanetDraw(true, SunGold, Color(0xFF3E2723))
     "土" -> PlanetDraw(true, Red, Color.White)
     "火" -> PlanetDraw(true, Color(0xFFE57373), Color.White)
-    "木" -> PlanetDraw(false, paper, StarGreen)
-    "金" -> PlanetDraw(false, paper, StarGreen)
+    "木" -> PlanetDraw(false, paper, neutralText)
+    "金" -> PlanetDraw(false, paper, neutralText)
     "罗", "计" -> PlanetDraw(true, Color(0xFF5D4037), Color.White)
-    "孛", "炁" -> PlanetDraw(false, paper, StarGreen)
-    else -> PlanetDraw(false, paper, StarGreen)
+    "孛", "炁" -> PlanetDraw(false, paper, neutralText)
+    else -> PlanetDraw(false, paper, neutralText)
 }

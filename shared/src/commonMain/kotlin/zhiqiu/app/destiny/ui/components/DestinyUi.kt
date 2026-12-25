@@ -36,6 +36,11 @@ import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
+/** 全站圆角基线：表面 18dp、控件 16dp、胶囊 50dp。 */
+val DestinyCardCorner = RoundedCornerShape(18.dp)
+val DestinyControlCorner = RoundedCornerShape(16.dp)
+val DestinyPillCorner = RoundedCornerShape(50)
+
 /** 统一页面顶栏：标题、副标题、返回位和右侧操作区都从这里出。 */
 @Composable
 fun DestinyTopBar(
@@ -82,7 +87,7 @@ fun DestinyTopBar(
 @Composable
 fun DestinyCard(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = DestinyCardCorner,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val theme = DestinyTheme
@@ -105,7 +110,7 @@ fun DestinyChip(
     onClick: () -> Unit,
 ) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(16.dp)
+    val shape = DestinyControlCorner
     Box(
         modifier = modifier
             .clip(shape)
@@ -138,7 +143,7 @@ fun DestinyInputField(
     trailingIcon: (@Composable () -> Unit)? = null,
 ) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DestinyControlCorner
     BasicTextField(
         value = value,
         onValueChange = onValueChange,
@@ -185,7 +190,7 @@ fun DestinyPrimaryButton(
     val theme = DestinyTheme
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
+            .clip(DestinyControlCorner)
             .background(if (enabled) theme.accent else theme.panel)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 12.dp),
@@ -222,7 +227,7 @@ fun DestinyGhostButton(
     onClick: () -> Unit,
 ) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = DestinyControlCorner
     Box(
         modifier = modifier
             .clip(shape)
@@ -249,3 +254,51 @@ fun DestinyGhostButton(
         }
     }
 }
+
+/** 统一对话框按钮外观：加大点击区与字号，圆角对齐控件档 16dp。 */
+@Composable
+fun DestinyDialogButtonSurface(
+    text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    danger: Boolean = false,
+    onClick: () -> Unit,
+) {
+    val theme = DestinyTheme
+    val shape = DestinyControlCorner
+    val fill = if (primary) (if (danger) theme.danger else theme.accent) else theme.panel
+    val stroke = if (primary) fill else theme.line
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(fill)
+            .border(1.dp, stroke, shape)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = text,
+            color = if (primary) Color.White else theme.ink,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+        )
+    }
+}
+
+/** 等分排布的对话框按钮（用于自定义 Row 布局）。 */
+@Composable
+fun RowScope.DestinyDialogButton(
+    text: String,
+    primary: Boolean,
+    modifier: Modifier = Modifier,
+    enabled: Boolean = true,
+    onClick: () -> Unit,
+) = DestinyDialogButtonSurface(
+    text = text,
+    primary = primary,
+    modifier = modifier.weight(1f),
+    enabled = enabled,
+    onClick = onClick,
+)

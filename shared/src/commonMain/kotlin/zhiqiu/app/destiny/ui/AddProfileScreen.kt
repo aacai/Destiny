@@ -34,7 +34,6 @@ import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.HorizontalDivider
 import zhiqiu.app.destiny.oinkcompat.Switch
 import zhiqiu.app.destiny.oinkcompat.Text
-import zhiqiu.app.destiny.oinkcompat.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -71,6 +70,10 @@ import zhiqiu.app.destiny.chart.resolvedSolarDate
 import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyCardCorner
+import zhiqiu.app.destiny.ui.components.DestinyControlCorner
+import zhiqiu.app.destiny.ui.components.DestinyDialogButtonSurface
+import zhiqiu.app.destiny.ui.components.DestinyPillCorner
 import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
@@ -528,10 +531,10 @@ fun AddProfileScreen(
         AlertDialog(
             onDismissRequest = { showDatePicker = false },
             confirmButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(AppStrings.confirm, color = DestinyTheme.accent) }
+                DestinyDialogButtonSurface(text = AppStrings.confirm, primary = true) { showDatePicker = false }
             },
             dismissButton = {
-                TextButton(onClick = { showDatePicker = false }) { Text(AppStrings.cancel, color = DestinyTheme.muted) }
+                DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false) { showDatePicker = false }
             },
             title = {
                 Text(
@@ -595,12 +598,12 @@ private fun DateContrastCard(contrast: DateContrast) {
             .fillMaxWidth()
             .shadow(
                 elevation = 6.dp,
-                shape = RoundedCornerShape(14.dp),
+                shape = DestinyCardCorner,
                 ambientColor = Color(0x1A6B5E4B),
                 spotColor = Color(0x1A6B5E4B),
             )
-            .background(theme.accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
-            .border(1.dp, theme.accent.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .background(theme.accent.copy(alpha = 0.07f), DestinyCardCorner)
+            .border(1.dp, theme.accent.copy(alpha = 0.22f), DestinyCardCorner)
             .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -693,8 +696,8 @@ private fun FieldBox(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .background(DestinyTheme.panel, RoundedCornerShape(10.dp))
-                .border(1.dp, DestinyTheme.line, RoundedCornerShape(10.dp))
+                .background(DestinyTheme.panel, DestinyControlCorner)
+                .border(1.dp, DestinyTheme.line, DestinyControlCorner)
                 .padding(start = 12.dp, end = if (onPickerClick != null) 6.dp else 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -765,8 +768,8 @@ private fun SegmentedControl(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .background(DestinyTheme.page, RoundedCornerShape(10.dp))
-            .border(1.dp, DestinyTheme.line, RoundedCornerShape(10.dp))
+            .background(DestinyTheme.page, DestinyControlCorner)
+            .border(1.dp, DestinyTheme.line, DestinyControlCorner)
             .padding(3.dp),
     ) {
         options.forEachIndexed { i, label ->
@@ -801,9 +804,9 @@ private fun GroupChip(text: String, selected: Boolean, onClick: () -> Unit) {
         fontSize = 12.sp,
         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
         modifier = Modifier
-            .clip(RoundedCornerShape(20.dp))
-            .background(if (selected) DestinyTheme.accent else DestinyTheme.page, RoundedCornerShape(20.dp))
-            .border(1.dp, if (selected) DestinyTheme.accent else DestinyTheme.line, RoundedCornerShape(20.dp))
+            .clip(DestinyPillCorner)
+            .background(if (selected) DestinyTheme.accent else DestinyTheme.page, DestinyPillCorner)
+            .border(1.dp, if (selected) DestinyTheme.accent else DestinyTheme.line, DestinyPillCorner)
             .clickable(onClick = onClick)
             .padding(horizontal = 13.dp, vertical = 7.dp),
     )
