@@ -298,32 +298,67 @@ private fun NoteSheetBody(
     modifier: Modifier = Modifier,
 ) {
     val theme = DestinyTheme
-    BasicTextField(
-        value = draft,
-        onValueChange = onDraftChange,
-        modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
-            .background(theme.card)
-            .border(1.dp, theme.line, RoundedCornerShape(16.dp))
-            .padding(16.dp),
-        textStyle = TextStyle(
-            color = theme.ink,
-            fontSize = if (expanded) 17.sp else 16.sp,
-            lineHeight = if (expanded) 28.sp else 26.sp,
-        ),
-        cursorBrush = SolidColor(theme.accent),
-        decorationBox = { inner ->
-            Box(Modifier.fillMaxSize()) {
-                if (draft.isEmpty()) {
-                    Text(
-                        "在这里写下命局要点、流年断语…\n上拉可全屏书写",
-                        color = theme.muted,
-                        fontSize = 16.sp,
-                        lineHeight = 26.sp,
-                    )
-                }
-                inner()
-            }
-        },
-    )
+    Column(
+        modifier = modifier.padding(horizontal = 4.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "批注内容",
+                color = theme.ink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                if (expanded) "全屏编辑" else "可上拉展开",
+                color = theme.muted,
+                fontSize = 11.sp,
+            )
+        }
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(top = 8.dp),
+        ) {
+            BasicTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 4.dp, vertical = 8.dp),
+                textStyle = TextStyle(
+                    color = theme.ink,
+                    fontSize = if (expanded) 17.sp else 16.sp,
+                    lineHeight = if (expanded) 28.sp else 26.sp,
+                ),
+                cursorBrush = SolidColor(theme.accent),
+                decorationBox = { inner ->
+                    Box(Modifier.fillMaxSize()) {
+                        if (draft.isEmpty()) {
+                            Column {
+                                Text(
+                                    "从这里开始记录",
+                                    color = theme.muted,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Medium,
+                                )
+                                Text(
+                                    "写下命局要点、流年断语或需要回看的判断…",
+                                    color = theme.muted.copy(alpha = 0.72f),
+                                    fontSize = 13.sp,
+                                    lineHeight = 22.sp,
+                                    modifier = Modifier.padding(top = 6.dp),
+                                )
+                            }
+                        }
+                        inner()
+                    }
+                },
+            )
+        }
+    }
 }
