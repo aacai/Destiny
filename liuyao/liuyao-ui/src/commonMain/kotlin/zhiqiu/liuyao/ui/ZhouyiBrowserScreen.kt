@@ -187,9 +187,11 @@ private fun ZhouyiBrowserContent(onBack: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = { if (selected != null) selected = null else onBack() }) {
-                Text("‹ ${if (selected != null) "目录" else "返回"}", color = PanAccent, fontSize = 15.sp)
-            }
+            BackChevronButton(
+                onClick = { if (selected != null) selected = null else onBack() },
+                tint = PanAccent,
+                contentDescription = if (selected != null) "目录" else "返回",
+            )
             Text(
                 selected?.fullName ?: "易经六十四卦",
                 color = PanInk,

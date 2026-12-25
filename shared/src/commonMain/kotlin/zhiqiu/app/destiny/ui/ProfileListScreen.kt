@@ -50,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -102,8 +103,12 @@ import zhiqiu.app.destiny.time.timeIndexLabel
 import zhiqiu.app.destiny.oinkcompat.Checkbox
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.ImeAction
+import zhiqiu.app.destiny.ui.components.DestinyCard
 import zhiqiu.app.destiny.ui.components.DestinyInputField
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
+
+private val ArchiveCardCorner = RoundedCornerShape(18.dp)
+private val ArchiveCardShadow = Color(0x1A6B5E4B)
 
 private enum class SortKey(val labelKey: String) {
     CREATED("sort_created"), NAME("sort_name"), BIRTH("sort_birth"),
@@ -522,11 +527,11 @@ private fun ArchiveContent(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp + bottomInset),
-        verticalArrangement = Arrangement.spacedBy(10.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp + bottomInset),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     SearchBar(
                         query = query,
@@ -782,9 +787,9 @@ private fun SortButton(
 @Composable
 private fun EmptyState(title: String, hint: String?, onReset: (() -> Unit)?) {
     Column(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 36.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         if (hint != null) Text(hint, color = DestinyTheme.muted, fontSize = 13.sp)
@@ -808,10 +813,18 @@ private fun DivinationRow(profile: Profile, onClick: () -> Unit, onDelete: () ->
             "${dateTime.date} ${dateTime.hour.toString().padStart(2, '0')}:${dateTime.minute.toString().padStart(2, '0')}"
         }
     }
-    Column {
+    DestinyCard(
+        modifier = Modifier.fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = ArchiveCardCorner,
+                ambientColor = ArchiveCardShadow,
+                spotColor = ArchiveCardShadow,
+            )
+            .clickable(onClick = onClick, role = Role.Button),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick, role = Role.Button)
-                .padding(vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -842,13 +855,7 @@ private fun DivinationRow(profile: Profile, onClick: () -> Unit, onDelete: () ->
             }
             RecordActions(onDelete = onDelete)
         }
-        RowDivider()
     }
-}
-
-@Composable
-private fun RowDivider() {
-    Box(Modifier.fillMaxWidth().height(1.dp).background(DestinyTheme.line.copy(alpha = 0.55f)))
 }
 
 @Composable
@@ -878,9 +885,18 @@ private fun ProfileRow(
 ) {
     val theme = DestinyTheme
     val accentBg = if (profile.gender == "女") theme.female else theme.male
-    Column {
+    DestinyCard(
+        modifier = Modifier.fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = ArchiveCardCorner,
+                ambientColor = ArchiveCardShadow,
+                spotColor = ArchiveCardShadow,
+            )
+            .clickable(onClick = onClick, role = Role.Button),
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().clickable(onClick = onClick).padding(vertical = 13.dp),
+            modifier = Modifier.fillMaxWidth().padding(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Box(
@@ -950,7 +966,6 @@ private fun ProfileRow(
             }
             RecordActions(onDelete = onDelete)
         }
-        RowDivider()
     }
 }
 

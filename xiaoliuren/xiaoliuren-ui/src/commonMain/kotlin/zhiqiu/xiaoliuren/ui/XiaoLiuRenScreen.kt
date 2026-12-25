@@ -158,15 +158,10 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (XiaoLiuRenSave) -> Unit) 
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Text(
-                XiaoLiuRenStrings.backShort,
-                color = XlrTheme.accent,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { if (chart == null) onBack() else result = null }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            BackChevronButton(
+                onClick = { if (chart == null) onBack() else result = null },
+                tint = XlrTheme.accent,
+                contentDescription = XiaoLiuRenStrings.backShort,
             )
             Spacer(modifier = Modifier.weight(1f))
             Text("小六壬 · 马前课", color = XlrTheme.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
@@ -923,7 +918,11 @@ fun XiaoLiuRenCaseViewer(
                     .padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) { Text(XiaoLiuRenStrings.backShort, color = XlrTheme.accent, fontSize = 15.sp) }
+                BackChevronButton(
+                    onClick = onBack,
+                    tint = XlrTheme.accent,
+                    contentDescription = XiaoLiuRenStrings.backShort,
+                )
                 Text(
                     "课式详情",
                     color = XlrTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold,

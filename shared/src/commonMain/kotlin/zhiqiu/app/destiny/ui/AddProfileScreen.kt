@@ -48,6 +48,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -69,11 +70,14 @@ import zhiqiu.app.destiny.chart.computeBaziSummary
 import zhiqiu.app.destiny.chart.resolvedSolarDate
 import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.profile.Profile
+import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
+import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
+import kotlinx.datetime.LocalDate
 import zhiqiu.app.destiny.time.TIME_INDEX_LABELS
 import zhiqiu.iztro.bazi.lookup.BaziCandidate
 import zhiqiu.iztro.calendar.Calendar as IztroCalendar
-import zhiqiu.iztro.calendar.LunarDate
 import zhiqiu.iztro.bazi.lookup.BaziPillars
 import zhiqiu.iztro.bazi.lookup.StemBranch
 import zhiqiu.iztro.bazi.lookup.reverseLookup
@@ -92,6 +96,52 @@ import kotlin.time.ExperimentalTime
 
 private enum class InputMode(val label: String) { Solar("公历"), Lunar("农历"), Bazi("八字") }
 
+/** 由输入模式与生日串解析出的公历/农历对照，供表单实时展示。 */
+private data class DateContrast(
+    val solar: String,
+    val lunar: String,
+    val week: String,
+    val time: String,
+)
+
+/** 三种输入模式统一收敛到「公历 Y-M-D」，再反查农历与星期，保证公历农历始终同时可见。 */
+private fun resolveDateContrast(
+    mode: InputMode,
+    birthday: String,
+    isLeapMonth: Boolean,
+    clockHour: Int,
+    clockMinute: Int,
+    timeIndex: Int,
+): DateContrast? {
+    val (y, m, d) = parseBirthdayParts(birthday)
+    if (y == null || m == null || d == null) return null
+    val solar = if (mode == InputMode.Lunar) {
+        runCatching { IztroCalendar.lunar2solar(birthday, isLeapMonth).toString() }.getOrNull()
+            ?: return null
+    } else {
+        birthday
+    }
+    val (sy, sm, sd) = parseBirthdayParts(solar)
+    val syInt = sy?.toIntOrNull() ?: return null
+    val smInt = sm?.toIntOrNull() ?: return null
+    val sdInt = sd?.toIntOrNull() ?: return null
+    val lunarCn = runCatching {
+        IztroCalendar.solar2lunar(solar).format(useChinese = true).removePrefix("农历")
+    }.getOrNull() ?: return null
+    val week = runCatching {
+        val w = com.tyme.solar.SolarDay.fromYmd(syInt, smInt, sdInt)
+            .getWeek().getName()
+        if (w.startsWith("星期")) w else "星期$w"
+    }.getOrNull() ?: ""
+    val time = "${clockHour.toString().padStart(2, '0')}:${clockMinute.toString().padStart(2, '0')} · ${TIME_INDEX_LABELS.getOrNull(timeIndex).orEmpty()}"
+    return DateContrast(
+        solar = "${syInt}年${smInt}月${sdInt}日",
+        lunar = lunarCn,
+        week = week,
+        time = time,
+    )
+}
+
 @OptIn(ExperimentalTime::class)
 @Composable
 fun AddProfileScreen(
@@ -99,12 +149,6 @@ fun AddProfileScreen(
     onSave: (Profile) -> Unit,
     onCancel: () -> Unit,
 ) {
-    val PageBg = DestinyTheme.page
-    val CardBg = DestinyTheme.card
-    val Ink = DestinyTheme.ink
-    val Muted = DestinyTheme.muted
-    val Line = DestinyTheme.line
-    val Accent = DestinyTheme.accent
     val MaleDot = DestinyTheme.male
     val FemaleDot = DestinyTheme.female
     var name by remember { mutableStateOf(initial?.name.orEmpty()) }
@@ -224,29 +268,17 @@ fun AddProfileScreen(
             .fillMaxSize()
             .background(DestinyTheme.page),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(48.dp)
-                .padding(start = 4.dp, end = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            IosBackButton(onClick = onCancel)
-            Text(
-                if (initial == null) AppStrings.addProfile else AppStrings.editProfile,
-                color = DestinyTheme.ink,
-                fontWeight = FontWeight.Bold,
-                fontSize = 17.sp,
-            )
-        }
-        HorizontalDivider(thickness = 0.5.dp, color = DestinyTheme.line)
+        DestinyTopBar(
+            title = if (initial == null) AppStrings.addProfile else AppStrings.editProfile,
+            navigationIcon = { IosBackButton(onClick = onCancel) },
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp)
                 .verticalScroll(rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             // ── 基本信息 ──
             SectionCard(AppStrings.basicInfo) {
@@ -312,41 +344,6 @@ fun AddProfileScreen(
                         },
                         onPickerClick = { showDatePicker = true },
                     )
-                    if (mode == InputMode.Lunar) {
-                        val (ly, lm, ld) = parseBirthdayParts(birthday)
-                        val lunarText = runCatching {
-                            val solar = IztroCalendar.lunar2solar(birthday, isLeapMonth)
-                            val cn = LunarDate(
-                                lunarYear = ly?.toIntOrNull() ?: 0,
-                                lunarMonth = lm?.toIntOrNull() ?: 1,
-                                lunarDay = ld?.toIntOrNull() ?: 1,
-                                isLeap = isLeapMonth,
-                            ).format(useChinese = true)
-                            val week = com.tyme.solar.SolarDay
-                                .fromYmd(solar.solarYear, solar.solarMonth, solar.solarDay)
-                                .getWeek().toString()
-                            "农历$cn · 对应公历 $solar · 周$week"
-                        }.getOrNull()
-                        if (lunarText != null) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(Accent.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
-                                    .padding(horizontal = 12.dp, vertical = 9.dp),
-                            ) {
-                                Icon(
-                                    FeatherIcons.RefreshCw,
-                                    contentDescription = null,
-                                    tint = Accent,
-                                    modifier = Modifier.size(15.dp),
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(lunarText, color = Ink, fontSize = 12.sp, lineHeight = 16.sp)
-                            }
-                        }
-                    }
                 } else {
                     // 四柱点选器（参考问真八字）：干/支圆圈 + 候选字联动过滤
                     BaziPillarRow(bazi, editingSlot, onEdit = { editingSlot = it })
@@ -467,10 +464,20 @@ fun AddProfileScreen(
                         }
                     }
                 }
+                // 公历/农历输入确定时间后实时展示公历 ↔ 农历对照；八字模式选定候选后自动切公历并显示
+                if (mode != InputMode.Bazi) {
+                    val contrast = resolveDateContrast(mode, birthday, isLeapMonth, clockHour, clockMinute, timeIndex)
+                    if (contrast != null) {
+                        DateContrastCard(contrast)
+                    }
+                }
             }
 
-            // ── 保存 ──
-            Button(
+            // ── 保存：全页唯一主 CTA ──
+            DestinyPrimaryButton(
+                text = if (initial == null) "保存档案" else "保存修改",
+                modifier = Modifier.fillMaxWidth(),
+                enabled = mode != InputMode.Bazi || birthday.isNotBlank(),
                 onClick = {
                     val now = Clock.System.now().toEpochMilliseconds()
                     val base = initial ?: Profile(
@@ -507,18 +514,8 @@ fun AddProfileScreen(
                     }
                     onSave(saved)
                 },
-                modifier = Modifier.fillMaxWidth().height(48.dp),
-                enabled = mode != InputMode.Bazi || birthday.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = DestinyTheme.accent,
-                    contentColor = Color.White,
-                    disabledContainerColor = DestinyTheme.line,
-                ),
-                shape = RoundedCornerShape(12.dp),
-            ) {
-                Text(if (initial == null) "保存档案" else "保存修改", fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
-            }
-            Spacer(modifier = Modifier.height(20.dp))
+            )
+            Spacer(modifier = Modifier.height(24.dp))
         }
     }
 
@@ -589,14 +586,72 @@ fun AddProfileScreen(
     }
 }
 
-/** 分组卡片：accent 标题条 + 内容 */
+/** 公历 ↔ 农历 对照卡：三种输入模式下实时显示，强调色只落在标签与细线 */
 @Composable
-private fun SectionCard(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+private fun DateContrastCard(contrast: DateContrast) {
+    val theme = DestinyTheme
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .background(DestinyTheme.card, RoundedCornerShape(16.dp))
-            .border(1.dp, DestinyTheme.line, RoundedCornerShape(16.dp))
+            .shadow(
+                elevation = 6.dp,
+                shape = RoundedCornerShape(14.dp),
+                ambientColor = Color(0x1A6B5E4B),
+                spotColor = Color(0x1A6B5E4B),
+            )
+            .background(theme.accent.copy(alpha = 0.07f), RoundedCornerShape(14.dp))
+            .border(1.dp, theme.accent.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                FeatherIcons.RefreshCw,
+                contentDescription = null,
+                tint = theme.accent,
+                modifier = Modifier.size(14.dp),
+            )
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("日期对照", color = theme.accent, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
+        ContrastLine("公历", contrast.solar)
+        ContrastLine("农历", contrast.lunar)
+        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Text(contrast.week, color = theme.muted, fontSize = 12.sp)
+            Text(contrast.time, color = theme.muted, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ContrastLine(label: String, value: String) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            label,
+            color = DestinyTheme.accent,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.width(40.dp),
+        )
+        Text(value, color = DestinyTheme.ink, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+    }
+}
+
+/** 分组卡片：accent 标题条 + 内容 */
+@Composable
+private fun SectionCard(title: String, content: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit) {
+    val cardShape = RoundedCornerShape(18.dp)
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .shadow(
+                elevation = 8.dp,
+                shape = cardShape,
+                ambientColor = Color(0x1A6B5E4B),
+                spotColor = Color(0x1A6B5E4B),
+            )
+            .background(DestinyTheme.card, cardShape)
+            .border(1.dp, DestinyTheme.line, cardShape)
             .padding(16.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
@@ -606,9 +661,9 @@ private fun SectionCard(title: String, content: @Composable androidx.compose.fou
                     .background(DestinyTheme.accent, RoundedCornerShape(2.dp)),
             )
             Spacer(modifier = Modifier.width(8.dp))
-            Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text(title, color = DestinyTheme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
         }
-        Spacer(modifier = Modifier.height(14.dp))
+        Spacer(modifier = Modifier.height(16.dp))
         content()
     }
 }

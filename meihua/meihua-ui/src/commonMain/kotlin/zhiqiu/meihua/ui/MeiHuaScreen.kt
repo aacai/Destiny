@@ -184,7 +184,11 @@ fun MeiHuaCaseViewer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) { Text(MeiHuaStrings.backShort, color = MhTheme.accent, fontSize = 15.sp) }
+                BackChevronButton(
+                    onClick = onBack,
+                    tint = MhTheme.accent,
+                    contentDescription = MeiHuaStrings.backShort,
+                )
                 Text("卦例详情", color = MhTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (onEdit != null) {
                     TextButton(onClick = onEdit) { Text(MeiHuaStrings.edit, color = MhTheme.accent, fontSize = 13.sp) }
@@ -469,15 +473,10 @@ private fun TopBar(onBack: () -> Unit, onRule: () -> Unit) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Text(
-            MeiHuaStrings.backShort,
-            color = MhTheme.accent,
-            fontSize = 14.sp,
-            fontWeight = FontWeight.SemiBold,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .clickable(onClick = onBack)
-                .padding(horizontal = 8.dp, vertical = 4.dp),
+        BackChevronButton(
+            onClick = onBack,
+            tint = MhTheme.accent,
+            contentDescription = MeiHuaStrings.backShort,
         )
         Spacer(modifier = Modifier.weight(1f))
         Text("梅花易数", color = MhTheme.ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)

@@ -49,7 +49,7 @@ fun SimpleCaseDetail(
             modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text(AppStrings.backShort, color = DestinyTheme.accent, fontSize = 15.sp) }
+            IosBackButton(onClick = onBack)
             Text(
                 title,
                 color = DestinyTheme.ink,

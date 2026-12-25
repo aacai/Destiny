@@ -230,9 +230,12 @@ fun ReaderScreen(
 
     if (b == null) {
         Box(modifier = Modifier.fillMaxSize().background(theme.bg)) {
-            IconButton(onClick = onBack, modifier = Modifier.align(Alignment.TopStart).padding(4.dp)) {
-                Icon(FeatherIcons.ArrowLeft, contentDescription = AppStrings.back, tint = theme.text)
-            }
+            zhiqiu.app.destiny.ui.IosBackButton(
+                onClick = onBack,
+                tint = theme.text,
+                modifier = Modifier.align(Alignment.TopStart).padding(4.dp),
+                label = AppStrings.back,
+            )
             Column(
                 modifier = Modifier.align(Alignment.Center).padding(24.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
@@ -383,9 +386,11 @@ fun ReaderScreen(
                     .padding(horizontal = 4.dp, vertical = 2.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                IconButton(onClick = onBack) {
-                    Icon(FeatherIcons.ArrowLeft, contentDescription = AppStrings.back, tint = theme.text)
-                }
+                zhiqiu.app.destiny.ui.IosBackButton(
+                    onClick = onBack,
+                    tint = theme.text,
+                    label = AppStrings.back,
+                )
                 Text(
                     b.title,
                     color = theme.text,

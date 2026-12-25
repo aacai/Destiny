@@ -32,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -51,7 +52,6 @@ import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.Text
 import zhiqiu.app.destiny.ui.IosBackButton
 import zhiqiu.app.destiny.ui.books.ReaderStore
-import zhiqiu.app.destiny.ui.components.DestinyCard
 import zhiqiu.app.destiny.ui.components.DestinyChip
 import zhiqiu.app.destiny.ui.components.DestinyGhostButton
 import zhiqiu.app.destiny.ui.components.DestinyInputField
@@ -65,6 +65,8 @@ import zhiqiu.yangzhai.MEMBERS
 import zhiqiu.yangzhai.interpretationFor
 
 private val Repeatable = setOf("厕", "厨", "厅")
+private val CardShadow = Color(0x1A6B5E4B)
+private val YangZhaiCardShape = RoundedCornerShape(18.dp)
 
 /** 阳宅：只保留户型布局；功能沿用 HouseStudy，外观改为 Destiny 风格。 */
 @Composable
@@ -108,24 +110,24 @@ private fun YangZhaiContent(repository: YangZhaiRepository) {
     }
 
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 24.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(bottom = 32.dp),
     ) {
-        Spacer(Modifier.height(12.dp))
+        Spacer(Modifier.height(16.dp))
         SectionHeading(AppStrings.baguaGrid, AppStrings.baguaGridHint)
-        Spacer(Modifier.height(10.dp))
+        Spacer(Modifier.height(16.dp))
         BaguaGrid(layout) { selectedIndex = it }
 
-        Spacer(Modifier.height(18.dp))
-        CardBox(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
-            ) {
-                PrimaryButton(
-                    text = AppStrings.viewAnalysis,
-                    modifier = Modifier.weight(1.2f),
-                    icon = FeatherIcons.FileText,
-                ) { showAnalysis = true }
+        Spacer(Modifier.height(32.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            PrimaryButton(
+                text = AppStrings.viewAnalysis,
+                modifier = Modifier.fillMaxWidth(),
+                icon = FeatherIcons.FileText,
+            ) { showAnalysis = true }
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 GhostButton(
                     text = AppStrings.saveAs,
                     modifier = Modifier.weight(1f),
@@ -204,12 +206,12 @@ private fun applySelection(layout: LayoutMap, idx: Int, members: List<String>): 
 private fun SectionHeading(title: String, hint: String) {
     val theme = DestinyTheme
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(title, color = theme.ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+        Text(title, color = theme.ink, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
         Spacer(Modifier.weight(1f))
-        Text(hint, color = theme.muted, fontSize = 11.sp)
+        Text(hint, color = theme.muted, fontSize = 12.sp)
     }
 }
 
@@ -248,12 +250,14 @@ private fun BaguaCell(
     onClick: () -> Unit,
 ) {
     val theme = DestinyTheme
+    val center = key == "中"
     CardBox(
-        modifier = modifier.height(104.dp).clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        modifier = modifier.height(116.dp).clickable(onClick = onClick),
+        containerColor = if (center) theme.accent.copy(alpha = 0.07f) else theme.card,
+        borderColor = if (center) theme.accent.copy(alpha = 0.28f) else theme.line,
     ) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(12.dp),
+            modifier = Modifier.fillMaxSize().padding(14.dp),
             verticalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
@@ -264,13 +268,13 @@ private fun BaguaCell(
                 Text(
                     text = directionLabel(dir),
                     color = theme.muted,
-                    fontSize = 12.sp,
+                    fontSize = 11.sp,
                     fontWeight = FontWeight.Medium,
                 )
                 Text(
                     text = key,
-                    color = theme.accent.copy(alpha = 0.75f),
-                    fontSize = 11.sp,
+                    color = if (center) theme.accent else theme.ink,
+                    fontSize = 20.sp,
                     fontWeight = FontWeight.SemiBold,
                 )
             }
@@ -470,7 +474,7 @@ private fun YangZhaiDialog(
                     .fillMaxWidth()
                     .padding(horizontal = 20.dp, vertical = 24.dp)
                     .clickable(enabled = false, onClick = {}),
-                shape = RoundedCornerShape(22.dp),
+                shape = RoundedCornerShape(20.dp),
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(20.dp),
@@ -485,7 +489,7 @@ private fun YangZhaiDialog(
                         )
                         Spacer(Modifier.width(10.dp))
                         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            Text(title, color = theme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                            Text(title, color = theme.ink, fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                             if (subtitle != null) {
                                 Text(subtitle, color = theme.muted, fontSize = 12.sp)
                             }
@@ -496,12 +500,12 @@ private fun YangZhaiDialog(
                             .fillMaxWidth()
                             .heightIn(max = 420.dp)
                             .verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         content = content,
                     )
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                         content = actions,
                     )
                 }
@@ -572,7 +576,7 @@ private fun RowScope.DialogButton(
     onClick: () -> Unit,
 ) {
     val theme = DestinyTheme
-    val shape = RoundedCornerShape(12.dp)
+    val shape = RoundedCornerShape(14.dp)
     Box(
         modifier = Modifier
             .weight(1f)
@@ -608,13 +612,26 @@ private fun SmallAction(text: String, color: Color, onClick: () -> Unit) {
 @Composable
 private fun CardBox(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(18.dp),
+    shape: Shape = YangZhaiCardShape,
+    containerColor: Color? = null,
+    borderColor: Color? = null,
     content: @Composable BoxScope.() -> Unit,
-) = DestinyCard(
-    modifier = modifier,
-    shape = shape,
-    content = content,
-)
+) {
+    val theme = DestinyTheme
+    Box(
+        modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = shape,
+                ambientColor = CardShadow,
+                spotColor = CardShadow,
+            )
+            .clip(shape)
+            .background(containerColor ?: theme.card)
+            .border(1.dp, borderColor ?: theme.line, shape),
+        content = content,
+    )
+}
 
 @Composable
 private fun InputField(

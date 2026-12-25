@@ -123,7 +123,11 @@ fun QimenCaseViewer(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                TextButton(onClick = onBack) { Text(QimenStrings.backShort, color = QimenTheme.accent, fontSize = 15.sp) }
+                BackChevronButton(
+                    onClick = onBack,
+                    tint = QimenTheme.accent,
+                    contentDescription = QimenStrings.backShort,
+                )
                 Text("局例详情", color = QimenTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
                 if (onEdit != null) {
                     TextButton(onClick = onEdit) { Text(QimenStrings.edit, color = QimenTheme.accent, fontSize = 13.sp) }
@@ -196,15 +200,10 @@ private fun ScreenContent(onBack: () -> Unit, onSave: (QimenSave) -> Unit) {
                 .padding(horizontal = 14.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(
-                QimenStrings.backShort,
-                color = QimenTheme.accent,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable { if (chart == null) onBack() else result = null }
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            BackChevronButton(
+                onClick = { if (chart == null) onBack() else result = null },
+                tint = QimenTheme.accent,
+                contentDescription = QimenStrings.backShort,
             )
             Text(
                 "奇门遁甲",

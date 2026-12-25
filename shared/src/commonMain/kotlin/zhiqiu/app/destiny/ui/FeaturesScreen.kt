@@ -1,5 +1,6 @@
 package zhiqiu.app.destiny.ui
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -13,6 +14,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -22,7 +24,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -37,19 +43,23 @@ import compose.icons.FeatherIcons
 import compose.icons.feathericons.Moon
 import compose.icons.feathericons.Settings
 import compose.icons.feathericons.Sun
+import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
+import top.yukonga.miuix.kmp.basic.TooltipBox
 import zhiqiu.app.destiny.i18n.AppStrings
 import zhiqiu.app.destiny.oinkcompat.Icon
 import zhiqiu.app.destiny.oinkcompat.IconButton
 import zhiqiu.app.destiny.oinkcompat.Text
-import top.yukonga.miuix.kmp.basic.TooltipAnchorPosition
-import top.yukonga.miuix.kmp.basic.TooltipBox
 import zhiqiu.app.destiny.profile.CaseType
 import zhiqiu.app.destiny.ui.components.DestinyCard
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
+import zhiqiu.app.destiny.ui.theme.DestinyColors
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
-/** 功能页：起卦、排盘、阳宅与书架等入口集中在此，存档页只保留记录。 */
+private val HeroCardCorner = RoundedCornerShape(18.dp)
+private val CardShadowColor = Color(0x1A6B5E4B)
+
+/** 功能页：紧凑 Hero 定调，起卦与快捷入口集中在此，存档页只保留记录。 */
 @Composable
 fun FeaturesScreen(
     onOpenLiuyao: () -> Unit,
@@ -90,17 +100,18 @@ fun FeaturesScreen(
             },
         )
         LazyColumn(
-            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 18.dp, bottom = 28.dp + bottomInset),
-            verticalArrangement = Arrangement.spacedBy(22.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 32.dp + bottomInset),
+            verticalArrangement = Arrangement.spacedBy(32.dp),
         ) {
+            item { CompactHero() }
             item {
                 FeatureGroup(AppStrings.t("new_divination")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         FeatureTile(AppStrings.caseTypeLabel(CaseType.LIUYAO), Modifier.weight(1f), onOpenLiuyao)
                         FeatureTile(AppStrings.caseTypeLabel(CaseType.XIAOLIUREN), Modifier.weight(1f), onOpenXiaoLiuRen)
                     }
-                    Spacer(Modifier.height(10.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Spacer(Modifier.height(16.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         FeatureTile(AppStrings.caseTypeLabel(CaseType.MEIHUA), Modifier.weight(1f), onOpenMeiHua)
                         FeatureTile(AppStrings.caseTypeLabel(CaseType.QIMEN), Modifier.weight(1f), onOpenQimen)
                     }
@@ -108,7 +119,7 @@ fun FeaturesScreen(
             }
             item {
                 FeatureGroup(AppStrings.t("quick_tools")) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         FeatureTile(AppStrings.yangzhai, Modifier.weight(1f), onOpenYangZhai)
                         FeatureTile(AppStrings.bookshelf, Modifier.weight(1f), onOpenBooks)
                     }
@@ -119,9 +130,64 @@ fun FeaturesScreen(
 }
 
 @Composable
+private fun CompactHero(modifier: Modifier = Modifier) {
+    val theme = DestinyTheme
+    DestinyCard(
+        modifier = modifier.shadow(
+            elevation = 10.dp,
+            shape = HeroCardCorner,
+            ambientColor = CardShadowColor,
+            spotColor = CardShadowColor,
+        ),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(132.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            HeroLineAnchor(modifier = Modifier.size(104.dp), theme = theme)
+        }
+    }
+}
+
+@Composable
+private fun HeroLineAnchor(modifier: Modifier, theme: DestinyColors) {
+    Canvas(modifier) {
+        val center = Offset(size.width / 2f, size.height / 2f)
+        val outerR = size.minDimension / 2f - 4.dp.toPx()
+        val innerR = outerR * 0.56f
+        drawCircle(
+            color = theme.accent.copy(alpha = 0.5f),
+            radius = outerR,
+            center = center,
+            style = Stroke(width = 1.5.dp.toPx()),
+        )
+        drawCircle(
+            color = theme.accent.copy(alpha = 0.25f),
+            radius = innerR,
+            center = center,
+            style = Stroke(width = 1.dp.toPx()),
+        )
+        val barW = outerR * 0.62f
+        val barGap = outerR * 0.4f
+        for (i in -1..1) {
+            val y = center.y + i * barGap
+            drawLine(
+                color = theme.accent.copy(alpha = 0.8f),
+                start = Offset(center.x - barW / 2f, y),
+                end = Offset(center.x + barW / 2f, y),
+                strokeWidth = 2.dp.toPx(),
+                cap = StrokeCap.Round,
+            )
+        }
+    }
+}
+
+@Composable
 private fun FeatureGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text(title, color = DestinyTheme.ink, fontSize = 19.sp, fontWeight = FontWeight.SemiBold)
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(title, color = DestinyTheme.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
         content()
     }
 }
@@ -133,11 +199,17 @@ private fun FeatureTile(
     onClick: () -> Unit,
 ) {
     DestinyCard(
-        modifier = modifier.clickable(onClick = onClick, role = Role.Button),
-        shape = RoundedCornerShape(12.dp),
+        modifier = modifier
+            .shadow(
+                elevation = 8.dp,
+                shape = HeroCardCorner,
+                ambientColor = CardShadowColor,
+                spotColor = CardShadowColor,
+            )
+            .clickable(onClick = onClick, role = Role.Button),
     ) {
         Box(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 18.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 20.dp),
             contentAlignment = Alignment.CenterStart,
         ) {
             Text(

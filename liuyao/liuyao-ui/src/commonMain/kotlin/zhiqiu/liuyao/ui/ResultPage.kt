@@ -114,8 +114,16 @@ fun ResultPage(
             modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBackToInput) {
-                Text(if (readOnly) LiuYaoStrings.backShort else LiuYaoStrings.start, color = PanAccent, fontSize = 15.sp)
+            if (readOnly) {
+                BackChevronButton(
+                    onClick = onBackToInput,
+                    tint = PanAccent,
+                    contentDescription = LiuYaoStrings.backShort,
+                )
+            } else {
+                TextButton(onClick = onBackToInput) {
+                    Text(LiuYaoStrings.start, color = PanAccent, fontSize = 15.sp)
+                }
             }
             Text(
                 if (readOnly) LiuYaoStrings.caseDetail else LiuYaoStrings.result,

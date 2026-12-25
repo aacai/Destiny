@@ -246,7 +246,11 @@ private fun InputPage(
             modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            TextButton(onClick = onBack) { Text(LiuYaoStrings.backShort, color = PanAccent, fontSize = 15.sp) }
+            BackChevronButton(
+                onClick = onBack,
+                tint = PanAccent,
+                contentDescription = LiuYaoStrings.backShort,
+            )
             Text("六爻起卦", color = PanInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
             Spacer(Modifier.weight(1f))
             TextButton(onClick = onOpenYijing) { Text("易经", color = PanAccent, fontSize = 13.sp) }

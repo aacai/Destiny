@@ -35,6 +35,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -60,6 +61,7 @@ import zhiqiu.app.destiny.platform.AppBackHandler
 import zhiqiu.app.destiny.profile.Profile
 import zhiqiu.app.destiny.profile.ProfileRepository
 import zhiqiu.app.destiny.ui.bazi.BaziSection
+import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.note.rememberNoteEditorState
 import zhiqiu.app.destiny.ui.qizheng.QizhengSection
 import zhiqiu.app.destiny.ui.theme.DestinyColorMode
@@ -177,28 +179,15 @@ fun ChartPagerScreen(
 
     Box(modifier = Modifier.fillMaxSize().background(theme.page)) {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(44.dp)
-                    .background(theme.page)
-                    .padding(start = 4.dp, end = 8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IosBackButton(onClick = {
-                    noteState.flush()
-                    onBack()
-                })
-                Spacer(Modifier.width(4.dp))
-                Text(
-                    profile.name.ifBlank { "原盘" },
-                    color = theme.ink,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
+            DestinyTopBar(
+                title = profile.name.ifBlank { "原盘" },
+                navigationIcon = {
+                    IosBackButton(onClick = {
+                        noteState.flush()
+                        onBack()
+                    })
+                },
+                actions = {
                 Box {
                     IconButton(onClick = { ziweiSettingsOpen = true }) {
                         Icon(
@@ -261,7 +250,8 @@ fun ChartPagerScreen(
                         tint = theme.accent,
                     )
                 }
-            }
+                },
+            )
             HorizontalDivider(thickness = 0.5.dp, color = theme.line)
             Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
                 // 只组合当前页：隐藏页不再参与重组/布局，避免切 Tab 时整棵盘面树跟着重组。
@@ -392,8 +382,14 @@ fun ChartPagerScreen(
                     .align(Alignment.BottomEnd)
                     .padding(end = 16.dp, bottom = 72.dp)
                     .size(56.dp)
+                    .shadow(
+                        elevation = 8.dp,
+                        shape = CircleShape,
+                        ambientColor = Color(0x1A6B5E4B),
+                        spotColor = Color(0x1A6B5E4B),
+                    )
                     .clip(CircleShape)
-                    .background(Color(0xFF8B3A3A))
+                    .background(theme.accent)
                     .clickable { sheetOpen = true },
                 contentAlignment = Alignment.Center,
             ) {

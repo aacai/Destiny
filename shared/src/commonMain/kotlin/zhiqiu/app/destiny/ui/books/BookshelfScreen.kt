@@ -62,9 +62,7 @@ fun BookshelfScreen(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onBack) {
-                Icon(imageVector = FeatherIcons.ArrowLeft, contentDescription = AppStrings.back, tint = DestinyTheme.ink)
-            }
+            zhiqiu.app.destiny.ui.IosBackButton(onClick = onBack)
             Text(
                 AppStrings.bookshelf,
                 color = DestinyTheme.ink,
@@ -80,9 +78,9 @@ fun BookshelfScreen(
         }
         LazyVerticalGrid(
             columns = GridCells.Adaptive(minSize = 150.dp),
-            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 16.dp + bottomInset),
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 32.dp + bottomInset),
+            horizontalArrangement = Arrangement.spacedBy(16.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
             modifier = Modifier.fillMaxSize(),
         ) {
             items(BookStore.catalog, key = { it.id }) { meta ->
