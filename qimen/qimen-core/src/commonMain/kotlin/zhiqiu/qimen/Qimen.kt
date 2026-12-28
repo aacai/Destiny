@@ -1,10 +1,6 @@
 package zhiqiu.qimen
 
 import com.tyme.solar.SolarTime
-import kotlin.time.Clock
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
 
 fun cast(
     year: Int,
@@ -45,14 +41,6 @@ fun cast(
         centerEarth = laid.centerEarth,
         cells = laid.cells,
     )
-}
-
-fun castNow(
-    plate: PlateKind = PlateKind.Zhuan,
-    boundary: DayBoundary = DayBoundary.Hour23,
-): QimenChart {
-    val now = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-    return cast(now.year, now.month.number, now.day, now.hour, now.minute, plate, boundary)
 }
 
 private fun formatSolar(year: Int, month: Int, day: Int, hour: Int, minute: Int): String =

@@ -9,15 +9,10 @@ import com.tyme.sixtycycle.SixtyCycle
 import com.tyme.sixtycycle.SixtyCycleYear
 import com.tyme.solar.SolarTerm
 import com.tyme.solar.SolarTime
-import kotlinx.datetime.TimeZone
-import kotlinx.datetime.number
-import kotlinx.datetime.toLocalDateTime
 import zhiqiu.iztro.bazi.original.OriginalBuilder
 import zhiqiu.iztro.bazi.original.PillarView
 import zhiqiu.iztro.bazi.original.formatBirthTermLabel
 import zhiqiu.iztro.bazi.original.formatSolarTimeLabel
-import kotlin.time.Clock
-import kotlin.time.ExperimentalTime
 
 data class DecadeOption(
     val index: Int,
@@ -74,7 +69,6 @@ object FlowBuilder {
 
     private const val DecadeCount = 12
 
-    @OptIn(ExperimentalTime::class)
     fun build(
         birth: SolarTime,
         gender: String,
@@ -252,18 +246,5 @@ object FlowBuilder {
         val months = child.getMonthCount()
         val ageText = if (months > 0) "$years.$months" else "$years"
         return "${y}年${m}月${d}日 (${ageText})岁 起运"
-    }
-
-    @OptIn(ExperimentalTime::class)
-    private fun currentSolarTime(): SolarTime {
-        val local = Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault())
-        return SolarTime(
-            local.year,
-            local.month.number,
-            local.day,
-            local.hour,
-            local.minute,
-            local.second,
-        )
     }
 }

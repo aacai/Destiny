@@ -1,164 +1,73 @@
 package zhiqiu.app.destiny.ohos
 
+import androidx.compose.runtime.*
+import com.tencent.kuikly.compose.foundation.lazy.rememberLazyListState
+import com.tencent.kuikly.compose.foundation.layout.*
+import com.tencent.kuikly.compose.material3.Text
+import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.annotations.Page
-import com.tencent.kuikly.core.base.ViewBuilder
-import com.tencent.kuikly.core.module.Module
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
-import com.tencent.kuikly.core.pager.Pager
-import com.tencent.kuikly.core.reactive.handler.observable
-import com.tencent.kuikly.core.views.Text
-import com.tencent.kuikly.core.views.View
+import zhiqiu.app.destiny.ui.*
+import zhiqiu.app.destiny.ui.theme.DestinyTheme
 
-/**
- * 鸿蒙端功能首页：今日历法由 tyme4oh 提供，入口对齐主应用核心功能。
- */
 @Page("destiny_home")
-internal class DestinyHomePager : Pager() {
+internal class DestinyHomePager : ComposePage() {
+    private var calendar by mutableStateOf("")
 
-    private var todayInfo by observable("历法加载中…")
-    private var todayDate by observable("")
+    private var archive by mutableStateOf(false)
+    private val records by lazy { ArchiveState(acquireModule<KRDatabaseModule>(KRDatabaseModule.MODULE_NAME)) }
 
-    override fun createExternalModules(): Map<String, Module> = ohosExternalModules()
-
-    override fun created() {
-        super.created()
-        reloadCalendar()
+    override fun pageDidAppear() {
+        super.pageDidAppear()
+        if (archive) records.reload()
+        val info = acquireModule<KRTymeModule>(KRTymeModule.MODULE_NAME).calendarInfo(JSONObject()) ?: return
+        calendar = listOf("solar", "lunar", "term", "sixtyCycle")
+            .map { info.optString(it) }.filter { it.isNotBlank() }.joinToString(" · ")
     }
 
-    private fun reloadCalendar() {
-        val info = acquireModule<KRTymeModule>(KRTymeModule.MODULE_NAME)
-            .calendarInfo(JSONObject()) ?: return
-        todayDate = info.optString("solar")
-        todayInfo = "${info.optString("lunar")} · ${info.optString("term")} · ${info.optString("sixtyCycle")}"
-    }
-
-    override fun body(): ViewBuilder {
-        val ctx = this
-        return {
-            View {
-                attr {
-                    backgroundColor(OhosColors.BG)
-                    paddingTop(ctx.pagerData.safeAreaInsets.top + 16f)
-                    paddingBottom(ctx.pagerData.safeAreaInsets.bottom + 24f)
-                    paddingLeft(20f)
-                    paddingRight(20f)
-                }
-                Text {
-                    attr {
-                        text("Destiny")
-                        fontSize(30f)
-                        color(OhosColors.TEXT)
-                    }
-                }
-                Text {
-                    attr {
-                        text("紫微 · 八字 · 七政 · 六爻 · 梅花 · 奇门")
-                        fontSize(13f)
-                        color(OhosColors.SECONDARY)
-                        marginTop(6f)
-                    }
-                }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(20f)
-                    }
-                    Text {
-                        attr {
-                            text(ctx.todayDate)
-                            fontSize(13f)
-                            color(OhosColors.SECONDARY)
-                        }
-                    }
-                    Text {
-                        attr {
-                            text(ctx.todayInfo)
-                            fontSize(16f)
-                            color(OhosColors.PRIMARY)
-                            marginTop(6f)
-                        }
-                    }
-                }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(12f)
-                    }
-                    event {
-                        click { ctx.openDestinyPage("destiny_bazi") }
-                    }
-                    Text {
-                        attr {
-                            text("八字排盘")
-                            fontSize(17f)
-                            color(OhosColors.TEXT)
-                        }
-                    }
-                    Text {
-                        attr {
-                            text("四柱 · 大运 · 流年 · 起运")
-                            fontSize(12f)
-                            color(OhosColors.SECONDARY)
-                            marginTop(4f)
-                        }
-                    }
-                }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(12f)
-                    }
-                    event {
-                        click { ctx.openDestinyPage("destiny_profiles") }
-                    }
-                    Text {
-                        attr {
-                            text("我的档案")
-                            fontSize(17f)
-                            color(OhosColors.TEXT)
-                        }
-                    }
-                    Text {
-                        attr {
-                            text("命例与卜卦记录（本地数据库）")
-                            fontSize(12f)
-                            color(OhosColors.SECONDARY)
-                            marginTop(4f)
-                        }
-                    }
-                }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(12f)
-                    }
-                    event {
-                        click { ctx.openDestinyPage("destiny_settings") }
-                    }
-                    Text {
-                        attr {
-                            text("设置与工具")
-                            fontSize(17f)
-                            color(OhosColors.TEXT)
-                        }
-                    }
-                    Text {
-                        attr {
-                            text("主题 · 文件 · 关于")
-                            fontSize(12f)
-                            color(OhosColors.SECONDARY)
-                            marginTop(4f)
-                        }
-                    }
-                }
+    @Composable
+    override fun Screen() {
+        val featureScroll = rememberLazyListState()
+        val archiveScroll = rememberLazyListState()
+        Header(if (archive) "存档" else "功能", back = false) {
+            if (archive) {
+                Action("新建") { openDestinyPage("destiny_bazi") }
+            } else {
+                Action(if (dark) "日间" else "夜间") { toggleTheme() }
+                Action("设置") { openDestinyPage("destiny_settings") }
+            }
+        }
+        Box(Modifier.fillMaxSize()) {
+            if (archive) {
+                records.Content(archiveScroll) { openDestinyPage("destiny_bazi", JSONObject().put("record", it.toString())) }
+            } else {
+                FeatureContent(
+                    sections = listOf(
+                        FeatureSection("开始起卦", listOf(
+                            FeatureAction("六爻") { openDestinyPage("destiny_liuyao") },
+                            FeatureAction("小六壬") { openDestinyPage("destiny_xlr") },
+                            FeatureAction("梅花易数") { openDestinyPage("destiny_meihua") },
+                            FeatureAction("奇门遁甲") { openDestinyPage("destiny_qimen") },
+                        )),
+                        FeatureSection("命盘", listOf(
+                            FeatureAction("紫微斗数") { openDestinyPage("destiny_bazi", JSONObject().put("kind", "ziwei")) },
+                            FeatureAction("七政四余") { openDestinyPage("destiny_bazi", JSONObject().put("kind", "qizheng")) },
+                        )),
+                        FeatureSection("快捷入口", listOf(
+                            FeatureAction("阳宅") { openDestinyPage("destiny_house") },
+                            FeatureAction("古籍书架") { openDestinyPage("destiny_books") },
+                            FeatureAction("周易六十四卦") { openDestinyPage("destiny_yijing") },
+                            FeatureAction("八字排盘") { openDestinyPage("destiny_bazi") },
+                        )),
+                    ),
+                    bottomInset = GlassDockContentInset,
+                    state = featureScroll,
+                ) { Text(calendar, color = DestinyTheme.muted, fontSize = 15.sp) }
+            }
+            BottomDock(archive) { selected ->
+                if (selected && !archive) records.reload()
+                archive = selected
             }
         }
     }

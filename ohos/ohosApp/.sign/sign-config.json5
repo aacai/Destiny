@@ -1,0 +1,17 @@
+{
+  "signingConfigs": [
+    {
+      "name": "default",
+      "type": "HarmonyOS",
+      "material": {
+        "certpath": "/Users/zhiqiu/.ohos/config/default_ohosApp_FL8KHW-DjMHtDksqHOjGG1Sc9H9wA7mJwc-XcUqXPkg=.cer",
+        "keyAlias": "debugKey",
+        "keyPassword": "0000001A40E5E296D8A6970AE4574F2ACB933D8ADF7127C42E2B8B9411F67370495CB94DE8161BCBAF02",
+        "profile": "/Users/zhiqiu/.ohos/config/default_ohosApp_FL8KHW-DjMHtDksqHOjGG1Sc9H9wA7mJwc-XcUqXPkg=.p7b",
+        "signAlg": "SHA256withECDSA",
+        "storeFile": "/Users/zhiqiu/.ohos/config/default_ohosApp_FL8KHW-DjMHtDksqHOjGG1Sc9H9wA7mJwc-XcUqXPkg=.p12",
+        "storePassword": "0000001A79BA642699D0AB25E20360F4804284895BA9A6837044497E5C387B8CD8E9F685099AC3E2897E"
+      }
+    }
+  ]
+}

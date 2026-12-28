@@ -18,8 +18,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import zhiqiu.app.destiny.oinkcompat.DropdownMenu
-import zhiqiu.app.destiny.oinkcompat.DropdownMenuItem
 import zhiqiu.app.destiny.oinkcompat.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -398,50 +396,6 @@ private fun shiYingMark(yao: InstalledYao): String = buildString {
     if (yao.isYongShen) {
         if (isNotEmpty()) append("·")
         append("用")
-    }
-}
-
-/** 紧凑下拉框：结果页题头改占类用。 */
-@Composable
-internal fun MiniDropdown(
-    options: List<String>,
-    selected: String,
-    onSelect: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    var expanded by remember { mutableStateOf(false) }
-    Box(modifier) {
-        Row(
-            modifier = Modifier
-                .clickable { expanded = true }
-                .border(1.dp, PanLine, RoundedCornerShape(6.dp))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                selected,
-                color = PanInk,
-                fontSize = 13.sp,
-                maxLines = 1,
-                modifier = Modifier.weight(1f, fill = false),
-            )
-            Text(" ▾", color = PanMuted, fontSize = 11.sp)
-        }
-        DropdownMenu(
-            expanded = expanded,
-            onDismissRequest = { expanded = false },
-            modifier = Modifier.background(PanCardBg),
-        ) {
-            options.forEach { o ->
-                DropdownMenuItem(
-                    text = { Text(o, fontSize = 13.sp, color = PanInk) },
-                    onClick = {
-                        onSelect(o)
-                        expanded = false
-                    },
-                )
-            }
-        }
     }
 }
 

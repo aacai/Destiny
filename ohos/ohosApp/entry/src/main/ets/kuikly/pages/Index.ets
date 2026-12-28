@@ -15,7 +15,13 @@ const DEFAULT_PAGE = 'destiny_home';
 const VALID_PAGES: string[] = [
   DEFAULT_PAGE,
   'destiny_bazi',
-  'destiny_profiles',
+  'destiny_liuyao',
+  'destiny_xlr',
+  'destiny_meihua',
+  'destiny_qimen',
+  'destiny_house',
+  'destiny_books',
+  'destiny_yijing',
   'destiny_settings',
 ];
 

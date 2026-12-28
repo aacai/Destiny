@@ -9,6 +9,7 @@ pluginManagement {
             when (requested.id.id) {
                 "org.jetbrains.kotlin.multiplatform",
                 "org.jetbrains.kotlin.android",
+                "org.jetbrains.kotlin.plugin.compose",
                 "org.jetbrains.kotlin.jvm" -> useVersion(kotlinVersion)
                 "com.android.application", "com.android.library" -> useVersion(agpVersion)
                 "com.google.devtools.ksp" -> useVersion(kspVersion)

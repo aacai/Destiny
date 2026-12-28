@@ -1,308 +1,238 @@
 package zhiqiu.app.destiny.ohos
 
+import androidx.compose.runtime.*
+import zhiqiu.iztro.ui.Iztrolabe
+import zhiqiu.iztro.ui.IztroColorMode
+import zhiqiu.app.destiny.oinkcompat.ChartWindow
+import zhiqiu.app.destiny.oinkcompat.LocalWindowInfo
+import com.tyme.solar.SolarTime
+import zhiqiu.iztro.bazi.original.*
+import zhiqiu.iztro.bazi.flow.*
+import zhiqiu.iztro.bazi.ui.*
+import zhiqiu.qizheng.*
+import zhiqiu.app.destiny.ui.components.DestinyInputField
+import zhiqiu.app.destiny.ui.components.DestinyChip
+import com.tencent.kuikly.compose.foundation.layout.*
+import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
+import com.tencent.kuikly.compose.material3.Text
+import com.tencent.kuikly.compose.ui.Modifier
+import com.tencent.kuikly.compose.ui.unit.dp
+import com.tencent.kuikly.compose.ui.unit.sp
 import com.tencent.kuikly.core.annotations.Page
-import com.tencent.kuikly.core.base.ViewBuilder
-import com.tencent.kuikly.core.layout.FlexDirection
-import com.tencent.kuikly.core.module.Module
-import com.tencent.kuikly.core.module.RouterModule
+import zhiqiu.app.destiny.ui.components.DestinyCard
+import zhiqiu.app.destiny.ui.theme.DestinyTheme
 import com.tencent.kuikly.core.nvi.serialization.json.JSONObject
-import com.tencent.kuikly.core.pager.Pager
-import com.tencent.kuikly.core.reactive.handler.observable
-import com.tencent.kuikly.core.views.Input
-import com.tencent.kuikly.core.views.Scroller
-import com.tencent.kuikly.core.views.Text
-import com.tencent.kuikly.core.views.View
 
 /** 八字排盘页：输入出生信息，调用 tyme4oh 排盘，并可存入本地档案库。 */
 @Page("destiny_bazi")
-internal class BaziPager : Pager() {
+internal class BaziPager : ComposePage() {
 
-    private var name by observable("")
-    private var gender by observable("男")
-    private var year by observable("1990")
-    private var month by observable("6")
-    private var day by observable("15")
-    private var hour by observable("10")
-    private var minute by observable("30")
-    private var resultText by observable("填写出生信息后点击「开始排盘」")
-    private var saveHint by observable("")
+    private var name by mutableStateOf("")
+    private var gender by mutableStateOf("男")
+    private var year by mutableStateOf("1990")
+    private var month by mutableStateOf("6")
+    private var day by mutableStateOf("15")
+    private var hour by mutableStateOf("10")
+    private var minute by mutableStateOf("30")
+    private var birth by mutableStateOf<SolarTime?>(null)
+    private var kind by mutableStateOf(ChartKind.Bazi)
+    private var ziwei by mutableStateOf(false)
+    private var planets by mutableStateOf<QizhengChart?>(null)
+    private var lon by mutableStateOf(QizhengDefaults.LonBeijing.toString())
+    private var lat by mutableStateOf(QizhengDefaults.LatBeijing.toString())
+    private var preset by mutableStateOf(PanZhiPresets.defaultName)
+    private var group by mutableStateOf("默认")
+    private var note by mutableStateOf("")
+    private var profileId = ""
+    private var saving by mutableStateOf(false)
+    private var initialized = false
+    private var saveHint by mutableStateOf("")
 
-    override fun createExternalModules(): Map<String, Module> = ohosExternalModules()
 
-    private fun inputParams(): JSONObject = JSONObject()
-        .put("year", year.toIntOrNull() ?: 1990)
-        .put("month", month.toIntOrNull() ?: 1)
-        .put("day", day.toIntOrNull() ?: 1)
-        .put("hour", hour.toIntOrNull() ?: 0)
-        .put("minute", minute.toIntOrNull() ?: 0)
-        .put("second", 0)
-        .put("gender", gender)
 
-    private fun calculate() {
-        val data = acquireModule<KRTymeModule>(KRTymeModule.MODULE_NAME)
-            .eightChar(inputParams())
-        if (data == null) {
-            resultText = "排盘失败，请检查日期（如 1900-2100 年）"
-            return
-        }
-        val lines = mutableListOf<String>()
-        lines.add(data.optString("solarLabel"))
-        lines.add(data.optString("termLabel"))
-        lines.add(data.optString("qiYunLabel"))
-        lines.add("")
-        lines.add("【四柱】")
-        val pillars = data.optJSONArray("pillars")
-        if (pillars != null) {
-            for (i in 0 until pillars.length()) {
-                val p = pillars.optJSONObject(i) ?: continue
-                lines.add("${p.optString("title")}  ${p.optString("name")}  " +
-                    "干神:${p.optString("stemGod")}  支神:${p.optString("branchGod")}  藏干:${p.optString("hideBrief")}")
-            }
-        }
-        lines.add("")
-        lines.add("【大运】")
-        val decades = data.optJSONArray("decades")
-        if (decades != null) {
-            for (i in 0 until decades.length()) {
-                val d = decades.optJSONObject(i) ?: continue
-                lines.add("${d.optString("startAge")}-${d.optString("endAge")}岁  ${d.optString("startYear")}  ${d.optString("name")}")
-            }
-        }
-        lines.add("")
-        lines.add("【流年】")
-        val years = data.optJSONArray("years")
-        if (years != null) {
-            for (i in 0 until years.length()) {
-                val y = years.optJSONObject(i) ?: continue
-                lines.add("${y.optString("year")}年  ${y.optString("age")}岁  ${y.optString("name")}")
-            }
-        }
-        resultText = lines.joinToString("\n")
+    override fun pageDidAppear() {
+        super.pageDidAppear()
+        if (initialized) return
+        initialized = true
+        val params = pagerData.params
+        val raw = params?.optString("record").orEmpty()
+        val record = if (raw.isBlank()) null else JSONObject(raw)
+        val code = record?.optString("caseType") ?: params?.optString("kind")
+        kind = ChartKind.entries.firstOrNull { it.code == code } ?: ChartKind.Bazi
+        if (record == null) return
+        profileId = record.optString("id")
+        name = record.optString("name")
+        gender = record.optString("gender")
+        note = record.optString("note")
+        group = record.optString("groupName")
+        preset = record.optString("qizhengPanZhi").ifBlank { PanZhiPresets.defaultName }
+        record.optString("longitude").toDoubleOrNull()?.let { lon = it.toString() }
+        record.optString("latitude").toDoubleOrNull()?.let { lat = it.toString() }
+        val date = record.optString("birthday").split("-")
+        val clock = record.optString("solarDateDisplay").substringAfterLast(' ').split(":")
+        year = date.getOrNull(0).orEmpty()
+        month = date.getOrNull(1).orEmpty()
+        day = date.getOrNull(2).orEmpty()
+        hour = clock.getOrNull(0).orEmpty()
+        minute = clock.getOrNull(1).orEmpty()
+        calculate()
+    }
+
+    private fun invalidateChart() {
+        birth = null
+        ziwei = false
+        planets = null
         saveHint = ""
     }
 
-    private fun saveProfile() {
-        val now = 1700000000000L
-        val profile = JSONObject()
-            .put("id", "ohos_${now}_${(0..9999).random()}")
-            .put("name", name.ifEmpty { "未命名命例" })
-            .put("gender", gender)
-            .put("birthdayType", "solar")
-            .put("birthday", "$year-$month-$day")
-            .put("timeIndex", 0)
-            .put("isLeapMonth", 0)
-            .put("fixLeap", 1)
-            .put("solarDateDisplay", "$year-$month-$day $hour:$minute")
-            .put("baziSummary", resultText.lineSequence().firstOrNull() ?: "")
-            .put("caseType", "bazi")
-            .put("groupName", "默认")
-            .put("createdAt", now)
-            .put("updatedAt", now)
-        acquireModule<KRDatabaseModule>(KRDatabaseModule.MODULE_NAME)
-            .insert(profile) { data ->
-                saveHint = if (data?.optBoolean("ok") == true) "已保存到档案" else "保存失败"
+    private fun calculate(): Boolean {
+        invalidateChart()
+        return try {
+            val time = SolarTime(year.toInt(), month.toInt(), day.toInt(), hour.toInt(), minute.toInt(), 0)
+            require(time.year in 1900..2100) { "年份范围为 1900–2100" }
+            require(lon.toDouble() in -180.0..180.0 && lat.toDouble() in -90.0..90.0) { "请检查经纬度" }
+            when (kind) {
+                ChartKind.Ziwei -> ziwei = true
+                ChartKind.Planets -> planets = QizhengBuilder.build(time.year, time.month, time.day,
+                    time.hour, time.minute, gender, lon.toDouble(), lat.toDouble(), note,
+                    config = PanZhiPresets.byNameOrDefault(preset))
+                ChartKind.Bazi -> birth = time
             }
+            true
+        } catch (e: Exception) {
+            saveHint = "排盘失败，请检查公历日期、时间和经纬度 · ${e.message.orEmpty()}"
+            false
+        }
     }
 
-    override fun body(): ViewBuilder {
-        val ctx = this
-        return {
-            Scroller {
-                attr {
-                    backgroundColor(OhosColors.BG)
-                    paddingTop(ctx.pagerData.safeAreaInsets.top + 12f)
-                    paddingBottom(ctx.pagerData.safeAreaInsets.bottom + 24f)
-                    paddingLeft(20f)
-                    paddingRight(20f)
+    @Composable
+    private fun BaziBoard(time: SolarTime) {
+        var flow by remember(time) { mutableStateOf(false) }
+        var selection by remember(time) { mutableStateOf<FlowSelection?>(null) }
+        Row(Modifier.padding(8.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            DestinyChip("原局", !flow, Modifier.weight(1f)) { flow = false }
+            DestinyChip("行运", flow, Modifier.weight(1f)) { flow = true }
+        }
+        BaziThemeProvider(if (dark) BaziColorMode.Dark else BaziColorMode.Light) {
+            if (flow) {
+                val chart = remember(time, selection) { FlowBuilder.build(time, gender, selection) }
+                BaziFlowPage(chart, onSelectionChange = { selection = it })
+            } else {
+                val chart = remember(time) {
+                    OriginalBuilder.build(eightChar = time.getLunarHour().getEightChar(), gender = gender,
+                        solarLabel = formatSolarTimeLabel(time), termLabel = formatBirthTermLabel(time))
                 }
-                View {
-                    attr {
-                        paddingBottom(12f)
-                    }
-                    event {
-                        click { ctx.acquireModule<RouterModule>(RouterModule.MODULE_NAME).closePage() }
-                    }
-                    Text {
-                        attr {
-                            text("‹ 返回")
-                            fontSize(18f)
-                            color(OhosColors.PRIMARY)
-                        }
-                    }
-                }
-                Text {
-                    attr {
-                        text("八字排盘")
-                        fontSize(24f)
-                        color(OhosColors.TEXT)
-                    }
-                }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(16f)
-                    }
-                    Text {
-                        attr {
-                            text("姓名")
-                            fontSize(13f)
-                            color(OhosColors.SECONDARY)
-                        }
-                    }
-                    Input {
-                        attr {
-                            overflow(true)
-                            placeholder("姓名（可选）")
-                            fontSize(16f)
-                            color(OhosColors.TEXT)
-                            marginTop(6f)
-                            backgroundColor(OhosColors.BG)
-                            borderRadius(8f)
-                        }
-                        event {
-                            textDidChange { ctx.name = it.text }
-                        }
-                    }
-                    Text {
-                        attr {
-                            text("性别：${ctx.gender}（点击切换）")
-                            fontSize(14f)
-                            color(OhosColors.PRIMARY)
-                            marginTop(12f)
-                        }
-                    }
-                    event {
-                        click { ctx.gender = if (ctx.gender == "男") "女" else "男" }
-                    }
-                    View {
-                        attr {
-                            flexDirection(FlexDirection.ROW)
-                            marginTop(8f)
-                        }
-                        Input {
-                            attr {
-                                overflow(true)
-                                width(56f)
-                                placeholder("年")
-                                keyboardTypeNumber()
-                                fontSize(14f)
-                                color(OhosColors.TEXT)
-                                backgroundColor(OhosColors.BG)
-                                borderRadius(8f)
-                            }
-                            event { textDidChange { ctx.year = it.text } }
-                        }
-                        Input {
-                            attr {
-                                overflow(true)
-                                width(48f)
-                                placeholder("月")
-                                keyboardTypeNumber()
-                                fontSize(14f)
-                                color(OhosColors.TEXT)
-                                backgroundColor(OhosColors.BG)
-                                borderRadius(8f)
-                                marginLeft(8f)
-                            }
-                            event { textDidChange { ctx.month = it.text } }
-                        }
-                        Input {
-                            attr {
-                                overflow(true)
-                                width(48f)
-                                placeholder("日")
-                                keyboardTypeNumber()
-                                fontSize(14f)
-                                color(OhosColors.TEXT)
-                                backgroundColor(OhosColors.BG)
-                                borderRadius(8f)
-                                marginLeft(8f)
-                            }
-                            event { textDidChange { ctx.day = it.text } }
-                        }
-                        Input {
-                            attr {
-                                overflow(true)
-                                width(48f)
-                                placeholder("时")
-                                keyboardTypeNumber()
-                                fontSize(14f)
-                                color(OhosColors.TEXT)
-                                backgroundColor(OhosColors.BG)
-                                borderRadius(8f)
-                                marginLeft(8f)
-                            }
-                            event { textDidChange { ctx.hour = it.text } }
-                        }
-                        Input {
-                            attr {
-                                overflow(true)
-                                width(48f)
-                                placeholder("分")
-                                keyboardTypeNumber()
-                                fontSize(14f)
-                                color(OhosColors.TEXT)
-                                backgroundColor(OhosColors.BG)
-                                borderRadius(8f)
-                                marginLeft(8f)
-                            }
-                            event { textDidChange { ctx.minute = it.text } }
-                        }
-                    }
-                    View {
-                        attr {
-                            backgroundColor(OhosColors.PRIMARY)
-                            borderRadius(10f)
-                            padding(12f)
-                            marginTop(16f)
-                        }
-                        event {
-                            click { ctx.calculate() }
-                        }
-                        Text {
-                            attr {
-                                text("开始排盘")
-                                fontSize(16f)
-                                color(OhosColors.WHITE)
-                                textAlignCenter()
-                            }
-                        }
-                    }
-                    View {
-                        attr {
-                            backgroundColor(OhosColors.PRIMARY_LIGHT)
-                            borderRadius(10f)
-                            padding(12f)
-                            marginTop(10f)
-                        }
-                        event {
-                            click { ctx.saveProfile() }
-                        }
-                        Text {
-                            attr {
-                                text("保存到档案${if (ctx.saveHint.isEmpty()) "" else " · ${ctx.saveHint}"}")
-                                fontSize(15f)
-                                color(OhosColors.PRIMARY)
-                                textAlignCenter()
-                            }
-                        }
+                BaziOriginalPage(chart)
+            }
+        }
+    }
+
+    private fun saveProfile() {
+        if (saving || !calculate()) return
+        val summary = planets?.baziLabel ?: "$year-$month-$day $hour:$minute"
+        val profile = JSONObject().put("id", profileId)
+            .put("name", name.trim().ifEmpty { "未命名命例" }).put("gender", gender)
+            .put("birthdayType", "solar").put("birthday", "$year-$month-$day")
+            .put("timeIndex", (hour.toInt() + 1) / 2).put("clockHour", hour.toInt()).put("clockMinute", minute.toInt())
+            .put("isLeapMonth", 0).put("fixLeap", 1)
+            .put("solarDateDisplay", "$year-$month-$day $hour:$minute")
+            .put("baziSummary", "${kind.title} · $summary").put("caseType", kind.code)
+            .put("longitude", lon.toDouble()).put("latitude", lat.toDouble()).put("qizhengPanZhi", preset)
+            .put("groupName", group.trim().ifEmpty { "默认" }).put("note", note)
+        val database = acquireModule<KRDatabaseModule>(KRDatabaseModule.MODULE_NAME)
+        saving = true
+        val done: com.tencent.kuikly.core.module.CallbackFn = { data ->
+            saving = false
+            if (data?.optBoolean("ok") == true) {
+                profileId = data.optString("id")
+                saveHint = "已保存到存档"
+            } else saveHint = "保存失败 · ${data?.optString("error").orEmpty()}"
+        }
+        if (profileId.isEmpty()) database.insert(profile, done) else database.update(profile, done)
+    }
+
+    @Composable
+    private fun RowScope.Field(title: String, value: String, change: (String) -> Unit) {
+        Column(Modifier.weight(1f)) {
+            Text(title, color = DestinyTheme.muted, fontSize = 13.sp)
+            DestinyInputField(value = value, onValueChange = { change(it); invalidateChart() })
+        }
+    }
+
+    @Composable
+    override fun Screen() {
+        val showing = ziwei || planets != null || birth != null
+        Header(kind.title + "排盘") {
+            if (showing) {
+                Action("编辑") { invalidateChart() }
+                Action("保存") { saveProfile() }
+            }
+        }
+        if (showing) {
+            if (saveHint.isNotBlank()) Text(saveHint, color = DestinyTheme.accent)
+            if (ziwei) {
+                BoxWithConstraints(Modifier.fillMaxSize()) {
+                    val window = ChartWindow(com.tencent.kuikly.compose.ui.unit.IntSize(constraints.maxWidth, constraints.maxHeight))
+                    CompositionLocalProvider(LocalWindowInfo provides window) {
+                        var loading by remember { mutableStateOf(true) }
+                        if (loading) Text("正在排盘…", modifier = Modifier.align(com.tencent.kuikly.compose.ui.Alignment.Center), color = DestinyTheme.muted)
+                        Iztrolabe(onLoadingChange = { loading = it }, birthday = "$year-$month-$day", birthTime = (hour.toInt() + 1) / 2,
+                            gender = gender, name = name,
+                            colorMode = if (dark) IztroColorMode.Dark else IztroColorMode.Light,
+                            onColorModeChange = { if ((it == IztroColorMode.Dark) != dark) toggleTheme() })
                     }
                 }
-                View {
-                    attr {
-                        backgroundColor(OhosColors.CARD)
-                        borderRadius(14f)
-                        padding(16f)
-                        marginTop(14f)
-                    }
-                    Text {
-                        attr {
-                            text(ctx.resultText)
-                            fontSize(14f)
-                            color(OhosColors.TEXT)
+            } else if (birth != null) {
+                BaziBoard(requireNotNull(birth))
+            } else {
+                LazyColumn(contentPadding = PaddingValues(8.dp)) {
+                    planets?.let { chart -> item { PlanetsChart(chart, dark) } }
+                }
+            }
+            return
+        }
+        LazyColumn(contentPadding = PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            item {
+                DestinyCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            ChartKind.entries.forEach { tab ->
+                                DestinyChip(tab.title, kind == tab, Modifier.weight(1f)) { kind = tab; invalidateChart() }
+                            }
                         }
+                        Row(verticalAlignment = com.tencent.kuikly.compose.ui.Alignment.CenterVertically) {
+                            Field("姓名", name) { name = it }
+                            Action("性别 · $gender") { gender = if (gender == "男") "女" else "男"; invalidateChart() }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Field("年", year) { year = it }
+                            Field("月", month) { month = it }
+                            Field("日", day) { day = it }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Field("时", hour) { hour = it }
+                            Field("分", minute) { minute = it }
+                        }
+                        if (kind == ChartKind.Planets) {
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Field("东经（°）", lon) { lon = it }
+                                Field("北纬（°）", lat) { lat = it }
+                            }
+                            Action("盘制 · $preset  ›") {
+                                val all = PanZhiPresets.all
+                                preset = all[(all.indexOfFirst { it.first == preset } + 1) % all.size].first
+                                invalidateChart()
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Field("分组", group) { group = it }
+                            Field("备注", note) { note = it }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            DestinyChip("开始排盘", true, Modifier.weight(1f).height(44.dp)) { calculate() }
+                            DestinyChip(if (profileId.isBlank()) "保存到存档" else "更新命例", false, Modifier.weight(1f).height(44.dp)) { saveProfile() }
+                        }
+                        if (saveHint.isNotBlank()) Text(saveHint, color = DestinyTheme.accent)
                     }
                 }
             }

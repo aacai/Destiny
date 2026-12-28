@@ -97,6 +97,16 @@ interface EightCharResult {
 }
 
 interface CalendarResult {
+  pillars: string[];
+  lunarMonth: number;
+  lunarDay: number;
+  yearBranch: number;
+  hourBranch: number;
+  week: string;
+  fuBranch: number;
+  fuTerm: string;
+  fuYang: boolean;
+  civilStem: number;
   solar: string;
   lunar: string;
   term: string;
@@ -265,8 +275,27 @@ export class TymeModuleAdapter extends KuiklyRenderBaseModule {
     const solar = SolarTime.fromYmdHms(year, month, day, hour, minute, input.second ?? 0);
     const lunarDay = solar.getSolarDay().getLunarDay();
     const term = solar.getTerm();
-    const sixtyCycle = solar.getLunarHour().getEightChar().getDay();
+    const lunarHour = solar.getLunarHour();
+    const eight = lunarHour.getEightChar();
+    const sixtyCycle = eight.getDay();
+    // 子初换日。拆补取符头日开始时（前一晚 23 时）所在节气。
+    const chartDay = solar.getSolarDay().next(hour === 23 ? 1 : 0);
+    const cycle = chartDay.getSixtyCycleDay().getSixtyCycle();
+    const fu = chartDay.next(-(cycle.getHeavenStem().getIndex() % 5));
+    const start = fu.next(-1);
+    const fuTerm = SolarTime.fromYmdHms(start.getYear(), start.getMonth(), start.getDay(), 23, 0, 0).getTerm();
+    const monthInfo = lunarHour.getLunarDay().getLunarMonth();
     const result: CalendarResult = {
+      pillars: [eight.getYear().getName(), eight.getMonth().getName(), sixtyCycle.getName(), eight.getHour().getName()],
+      lunarMonth: monthInfo.getMonthValue(),
+      lunarDay: lunarHour.getLunarDay().getDay(),
+      yearBranch: monthInfo.getLunarYear().getSixtyCycle().getEarthBranch().getIndex(),
+      hourBranch: lunarHour.getIndexInDay() % 12,
+      week: solar.getSolarDay().getWeek().getName(),
+      fuBranch: fu.getSixtyCycleDay().getSixtyCycle().getEarthBranch().getIndex(),
+      fuTerm: fuTerm.getName(),
+      fuYang: fuTerm.getIndex() < 12,
+      civilStem: cycle.getHeavenStem().getIndex(),
       solar: `${year}-${pad2(month)}-${pad2(day)} ${pad2(hour)}:${pad2(minute)}`,
       lunar: `${lunarDay.getLunarMonth().getLunarYear().getName()}${lunarDay.getName()}`,
       term: term.getName(),
