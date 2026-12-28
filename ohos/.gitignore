@@ -1,0 +1,16 @@
+# ========== Kuikly Kotlin/Native 产物（由 build-ohos.ps1 编译并同步） ==========
+kuikly-shared/build/
+ohosApp/entry/libs/
+ohosApp/entry/src/main/cpp/thirdparty/
+
+# ========== DevEco / hvigor / ohpm 缓存与依赖 ==========
+.hvigor/
+oh_modules/
+*.hap
+*.hap.cfg
+oh-package-lock.json5
+.gradle/
+signing/
+
+*.err
+*.log

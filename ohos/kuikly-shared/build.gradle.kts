@@ -7,8 +7,6 @@ plugins {
 
 val kuiklyArtifact = providers.gradleProperty("kuikly.artifact").get()
 val coreDirs = providers.gradleProperty("destiny.coreDirs").get().split(",")
-val tyme4kt = providers.gradleProperty("tyme4kt").get()
-val datetime = providers.gradleProperty("kotlinx-datetime").get()
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 kotlin {
@@ -25,8 +23,6 @@ kotlin {
             dependencies {
                 implementation("com.tencent.kuikly-open:core:$kuiklyArtifact")
                 implementation("com.tencent.kuikly-open:core-annotations:$kuiklyArtifact")
-                implementation("cn.6tail:tyme4kt:$tyme4kt")
-                implementation("org.jetbrains.kotlinx:kotlinx-datetime:$datetime")
             }
         }
     }

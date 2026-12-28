@@ -6,7 +6,9 @@
   "author": "",
   "license": "",
   "dependencies": {
-    // 版本与 ohos/gradle.properties 的 kuikly.render 保持一致；回退时两处同步修改
-    "@kuikly-open/render": "2.34.0"
-  }
+    "@kuikly-open/render": "2.34.0",
+    "tyme4oh": "^1.5.5"
+  },
+  "devDependencies": {},
+  "dynamicDependencies": {}
 }

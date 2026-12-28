@@ -1,4 +1,5 @@
 {
+  "modelVersion": "6.0.0",
   "name": "destiny-ohos",
   "version": "1.0.0",
   "description": "Destiny 鸿蒙宿主工程（Kuikly 渲染层 + NAPI 桥接）",
