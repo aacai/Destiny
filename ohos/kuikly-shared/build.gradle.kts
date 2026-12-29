@@ -125,10 +125,30 @@ val adaptDestinyUi by tasks.registering(Sync::class) {
         }
     }
     from(repo.resolve("qizheng/qizheng-ui/src/commonMain/kotlin")) {
-        include("**/QizhengWheel.kt", "**/QizhengTheme.kt")
+        include("**/QizhengSettingsPage.kt", "**/UiStrings.kt", "**/QizhengWheel.kt", "**/QizhengTheme.kt")
+        filesMatching("**/QizhengSettingsPage.kt") { filter { line: String -> if ("SwitchDefaults" in line) "" else line } }
     }
     from(repo.resolve("shared/src/commonMain/kotlin/zhiqiu/app/destiny/ui")) {
-        include("books/BookCatalog.kt", "books/BookshelfScreen.kt", "books/ReaderScreen.kt", "settings/SettingsScreen.kt", "FeatureContent.kt", "DockContent.kt", "components/DestinyCard.kt", "components/DestinyControls.kt", "CaseDetailScreen.kt", "IosBackButton.kt", "components/DestinyUi.kt", "yangzhai/YangZhaiScreen.kt")
+        include("AddProfileScreen.kt", "qizheng/QizhengSection.kt", "bazi/BaziGlossary.kt", "qizheng/XiuPalette.kt", "books/BookCatalog.kt", "books/BookshelfScreen.kt", "books/ReaderScreen.kt", "settings/SettingsScreen.kt", "FeatureContent.kt", "DockContent.kt", "components/DestinyCard.kt", "components/DestinyControls.kt", "CaseDetailScreen.kt", "IosBackButton.kt", "components/DestinyUi.kt", "yangzhai/YangZhaiScreen.kt")
+        filesMatching("AddProfileScreen.kt") {
+            filter { line: String ->
+                if (line.startsWith("import compose.icons.") || line.startsWith("import kotlin.time.") ||
+                    line.contains("@OptIn(ExperimentalTime") || line.contains("rememberSnapFlingBehavior") ||
+                    line.contains(".graphics.vector.ImageVector")) ""
+                else line.replace("ImageVector", "Any").replace("package zhiqiu.app.destiny.ui", "@file:OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)\npackage zhiqiu.app.destiny.ui")
+                    .replace("Clock.System.now().toEpochMilliseconds()", "platform.posix.time(null) * 1000L")
+                    .replace(Regex("FeatherIcons[.]([a-zA-Z]+)"), "\"$1\"")
+            }
+        }
+        filesMatching("qizheng/QizhengSection.kt") {
+            filter { line: String ->
+                if (line.contains("import zhiqiu.app.destiny.ui.theme.LocalDestinyAppThemes") ||
+                    line.contains("import androidx.compose.runtime.saveable.rememberSaveable")) ""
+                else line.replace("rememberSaveable(", "remember(")
+                    .replace("LocalDestinyAppThemes.current.qizheng", "zhiqiu.qizheng.ui.QizhengThemeConfig.Default")
+                    .replace("import androidx.compose.ui.window.Dialog", "import zhiqiu.app.destiny.oinkcompat.DialogOverlay as Dialog")
+            }
+        }
         filesMatching("**/SettingsScreen.kt") {
             filter { line: String ->
                 if (line.startsWith("import top.yukonga.miuix.kmp") ||
@@ -186,6 +206,16 @@ val adaptDestinyUi by tasks.registering(Sync::class) {
                         .replace("theme.danger", "theme.accent")
                         .replace("DestinyTheme.danger", "DestinyTheme.accent")
                 }
+            }
+        }
+    }
+    from(repo.resolve("shared/src/commonMain/kotlin/zhiqiu/app/destiny")) {
+        include("profile/Profile.kt", "chart/AstrolabeFactory.kt", "qizheng/QizhengFromProfile.kt", "time/TimeIndexLabels.kt")
+        filesMatching("profile/Profile.kt") {
+            filter { line: String ->
+                if (line.startsWith("import androidx.room3.") || line.startsWith("import kotlinx.serialization.") ||
+                    line.startsWith("@Entity") || line.startsWith("@Serializable")) ""
+                else line.replace("@PrimaryKey ", "")
             }
         }
     }

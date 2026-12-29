@@ -68,7 +68,7 @@ internal abstract class ComposePage : ComposeContainer() {
         } else null, actions = actions)
     }
 
-    private fun close() = acquireModule<RouterModule>(RouterModule.MODULE_NAME).closePage()
+    protected fun close() = acquireModule<RouterModule>(RouterModule.MODULE_NAME).closePage()
 
     @Composable
     protected fun BoxScope.BottomDock(archive: Boolean, select: (Boolean) -> Unit) {

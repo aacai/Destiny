@@ -71,24 +71,48 @@ import zhiqiu.iztro.bazi.ui.BaziColorMode
 import zhiqiu.iztro.bazi.ui.BaziColors
 
 
-/**
- * 二十八宿染色：取 7 个高对比基色（色相均匀分散），按步长 3 循环映射到 28 宿。
- * 任意相邻宿（含环首尾）色相差 ≥150°，冷暖强对比、绝不连片同色；每 7 宿才重复同一基色。
- */
-private val XIU_BASE: List<Color> = listOf(
-    Color(0xFFE53935), // 红
-    Color(0xFFFDD835), // 黄
-    Color(0xFF7CB342), // 黄绿
-    Color(0xFF26A69A), // 青绿
-    Color(0xFF1E88E5), // 蓝
-    Color(0xFF8E24AA), // 紫
-    Color(0xFFD81B60), // 品红
+/** 由命盘容器持有，切换到其他命盘后仍能恢复本次选择。 */
+class QizhengOptions internal constructor(
+    internal val fixedMing: androidx.compose.runtime.MutableState<Int>,
+    internal val huaYaoSchoolIdx: androidx.compose.runtime.MutableState<Int>,
+    internal val trueSolar: androidx.compose.runtime.MutableState<Boolean>,
+    internal val mingModeIdx: androidx.compose.runtime.MutableState<Int>,
+    internal val ziQiEquatorial: androidx.compose.runtime.MutableState<Boolean>,
+    internal val luoJiIdx: androidx.compose.runtime.MutableState<Int>,
+    internal val shenGongIdx: androidx.compose.runtime.MutableState<Int>,
+    internal val tianPan: androidx.compose.runtime.MutableState<Boolean>,
+    internal val coordIdx: androidx.compose.runtime.MutableState<Int>,
+    internal val xiuIdx: androidx.compose.runtime.MutableState<Int>,
 )
-private val XIU_PALETTE: List<Color> = List(28) { XIU_BASE[(it * 3) % XIU_BASE.size] }
+
+@Composable
+fun rememberQizhengOptions(profile: Profile) = QizhengOptions(
+    // 固定命宫：-1 = 自动（时加太阳数至卯），0..11 = 子..亥（MOIRA 式手动安命）
+    fixedMing = rememberSaveable(profile.id) { mutableIntStateOf(-1) },
+    // 化曜流派：0 = 果老化曜，1 = 天官化曜
+    huaYaoSchoolIdx = rememberSaveable(profile.id) { mutableIntStateOf(0) },
+    // 真太阳时（对齐星命排盘可选项）
+    trueSolar = rememberSaveable(profile.id) { mutableStateOf(false) },
+    // 立命时辰：0 生时果老 1 日出 2 日落
+    mingModeIdx = rememberSaveable(profile.id) { mutableIntStateOf(0) },
+    // 紫气赤道匀速
+    ziQiEquatorial = rememberSaveable(profile.id) { mutableStateOf(false) },
+    // 罗计：0 传统 1 印度
+    luoJiIdx = rememberSaveable(profile.id) { mutableIntStateOf(0) },
+    // 安身：0 果老 1 琴堂 2 日出 3 日落
+    shenGongIdx = rememberSaveable(profile.id) { mutableIntStateOf(0) },
+    // 天盘时分
+    tianPan = rememberSaveable(profile.id) { mutableStateOf(false) },
+
+    // 盘制：坐标 × 宿制（0果老…4大成 5玄枵 6自定义 7郑案）
+    coordIdx = rememberSaveable(profile.id) { mutableIntStateOf(initialPanZhiIdxs(profile.qizhengPanZhi).first) },
+    xiuIdx = rememberSaveable(profile.id) { mutableIntStateOf(initialPanZhiIdxs(profile.qizhengPanZhi).second) },
+)
 
 @Composable
 fun QizhengSection(
     profile: Profile,
+    options: QizhengOptions = rememberQizhengOptions(profile),
     /** 切换盘制时回调（盘制名），用于持久化到档案 */
     onSavePanZhi: ((String) -> Unit)? = null,
 ) {
@@ -110,26 +134,16 @@ fun QizhengSection(
     // 独立设置页开关
     var showSettings by remember { mutableStateOf(false) }
 
-    // 固定命宫：-1 = 自动（时加太阳数至卯），0..11 = 子..亥（MOIRA 式手动安命）
-    var fixedMing by rememberSaveable(profile.id) { mutableIntStateOf(-1) }
-    // 化曜流派：0 = 果老化曜，1 = 天官化曜
-    var huaYaoSchoolIdx by rememberSaveable(profile.id) { mutableIntStateOf(0) }
-    // 真太阳时（对齐星命排盘可选项）
-    var trueSolar by rememberSaveable(profile.id) { mutableStateOf(false) }
-    // 立命时辰：0 生时果老 1 日出 2 日落
-    var mingModeIdx by rememberSaveable(profile.id) { mutableIntStateOf(0) }
-    // 紫气赤道匀速
-    var ziQiEquatorial by rememberSaveable(profile.id) { mutableStateOf(false) }
-    // 罗计：0 传统 1 印度
-    var luoJiIdx by rememberSaveable(profile.id) { mutableIntStateOf(0) }
-    // 安身：0 果老 1 琴堂 2 日出 3 日落
-    var shenGongIdx by rememberSaveable(profile.id) { mutableIntStateOf(0) }
-    // 天盘时分
-    var tianPan by rememberSaveable(profile.id) { mutableStateOf(false) }
-
-    // 盘制：坐标 × 宿制（0果老…4大成 5玄枵 6自定义 7郑案）
-    var coordIdx by rememberSaveable(profile.id) { mutableIntStateOf(initialPanZhiIdxs(profile.qizhengPanZhi).first) }
-    var xiuIdx by rememberSaveable(profile.id) { mutableIntStateOf(initialPanZhiIdxs(profile.qizhengPanZhi).second) }
+    var fixedMing by options.fixedMing
+    var huaYaoSchoolIdx by options.huaYaoSchoolIdx
+    var trueSolar by options.trueSolar
+    var mingModeIdx by options.mingModeIdx
+    var ziQiEquatorial by options.ziQiEquatorial
+    var luoJiIdx by options.luoJiIdx
+    var shenGongIdx by options.shenGongIdx
+    var tianPan by options.tianPan
+    var coordIdx by options.coordIdx
+    var xiuIdx by options.xiuIdx
 
     val chart = remember(
         profile,
@@ -272,13 +286,7 @@ fun QizhengSection(
                             chart = chart,
                             size = wheelSize,
                             xiuColors = if (xiuTintEnabled) xiuColors else null,
-                            onXiuClick = { idx ->
-                                val cur = xiuColors[idx]
-                                val baseIdx = XIU_BASE.indexOf(cur).takeIf { it >= 0 } ?: 0
-                                xiuColors = xiuColors.toMutableList().apply {
-                                    this[idx] = XIU_BASE[(baseIdx + 1) % XIU_BASE.size]
-                                }
-                            },
+                            onXiuClick = { idx -> xiuColors = xiuColors.cycleXiu(idx) },
                         )
                     }
                     Row(

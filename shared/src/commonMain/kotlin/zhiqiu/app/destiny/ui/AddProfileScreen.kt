@@ -77,7 +77,6 @@ import zhiqiu.app.destiny.ui.components.DestinyPillCorner
 import zhiqiu.app.destiny.ui.components.DestinyPrimaryButton
 import zhiqiu.app.destiny.ui.components.DestinyTopBar
 import zhiqiu.app.destiny.ui.theme.DestinyTheme
-import kotlinx.datetime.LocalDate
 import zhiqiu.app.destiny.time.TIME_INDEX_LABELS
 import zhiqiu.iztro.bazi.lookup.BaziCandidate
 import zhiqiu.iztro.calendar.Calendar as IztroCalendar
@@ -87,13 +86,6 @@ import zhiqiu.iztro.bazi.lookup.reverseLookup
 import zhiqiu.iztro.bazi.lookup.validateHourPillar
 import zhiqiu.iztro.bazi.lookup.validateMonthPillar
 import zhiqiu.iztro.bazi.lookup.validatePillars
-import com.kizitonwose.calendar.compose.HorizontalCalendar
-import com.kizitonwose.calendar.compose.rememberCalendarState
-import com.kizitonwose.calendar.core.DayPosition
-import com.kizitonwose.calendar.core.minusMonths
-import com.kizitonwose.calendar.core.plusMonths
-import kotlinx.datetime.DayOfWeek
-import kotlinx.datetime.YearMonth
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
@@ -151,6 +143,9 @@ fun AddProfileScreen(
     initial: Profile? = null,
     onSave: (Profile) -> Unit,
     onCancel: () -> Unit,
+    formTitle: String? = null,
+    submitLabel: String? = null,
+    extraFields: (@Composable () -> Unit)? = null,
 ) {
     val MaleDot = DestinyTheme.male
     val FemaleDot = DestinyTheme.female
@@ -167,7 +162,7 @@ fun AddProfileScreen(
         )
     }
     var birthday by remember { mutableStateOf(initial?.birthday ?: "2026-8-29") }
-    var timeIndex by remember { mutableIntStateOf(initial?.timeIndex ?: 7) } // 未时 ≈ 14:05
+    var timeIndex by remember { mutableIntStateOf(initial?.timeIndex ?: hourToTimeIndex(initial?.clockHour ?: 12)) }
     var isLeapMonth by remember { mutableStateOf(initial?.isLeapMonth ?: false) }
     var bazi by remember { mutableStateOf(BaziInput()) }
     var editingSlot by remember { mutableStateOf(PillarSlot.YearStem) }
@@ -220,51 +215,37 @@ fun AddProfileScreen(
         dateText = "$birthday " + "${(clockHour).toString().padStart(2, '0')}:${(clockMinute).toString().padStart(2, '0')}"
     }
 
-    // 手输「日期 时刻」：支持 2026-8-29 14:05、202608291405 等格式，并按时辰换算 timeIndex
-    fun syncDateTimeText(text: String) {
-        val tokens = text.trim().split(Regex("\\s+"))
-        val datePart = tokens.getOrNull(0) ?: return
-
-        // 紧凑格式：yyyyMMddHHmm
-        if (datePart.matches(Regex("\\d{14}"))) {
-            val yy = datePart.substring(0, 4).toInt()
-            val mo = datePart.substring(4, 6).toInt()
-            val dd = datePart.substring(6, 8).toInt()
-            val h = datePart.substring(8, 10).toInt()
-            val mi = datePart.substring(10, 12).toInt()
-            if (mo in 1..12 && h in 0..23 && mi in 0..59) {
-                birthday = "$yy-$mo-${dd.coerceIn(1, solarDaysInMonth(yy, mo))}"
-                clockHour = h
-                clockMinute = mi
-                timeIndex = hourToTimeIndex(h)
-            }
-            return
+    // 只接受完整日期，避免半截输入沿用上一次排盘的生日。
+    fun syncDateTimeText(text: String): Boolean {
+        val raw = text.trim()
+        val compact = raw.all { it in '0'..'9' } && raw.length in listOf(8, 12, 14)
+        val tokens = raw.split(Regex("\\s+"))
+        if (tokens.size > 2) return false
+        val date = if (compact) "${raw.take(4)}-${raw.substring(4,6)}-${raw.substring(6,8)}" else tokens.first()
+        if (date.split('-', '.', '/').size != 3) return false
+        val (py, pm, pd) = parseBirthdayParts(date)
+        val y = py?.toIntOrNull() ?: return false
+        val m = pm?.toIntOrNull() ?: return false
+        val d = pd?.toIntOrNull() ?: return false
+        val maxDay = if (mode == InputMode.Lunar) 30 else solarDaysInMonth(y, m)
+        if (d !in 1..maxDay) return false
+        val time = if (compact && raw.length >= 12) raw.substring(8, 12).chunked(2)
+            else tokens.getOrNull(1)?.split(':')
+        if (time != null) {
+            if (time.size != 2) return false
+            val h = time.first().toIntOrNull()?.takeIf { it in 0..23 } ?: return false
+            val mi = time.last().toIntOrNull()?.takeIf { it in 0..59 } ?: return false
+            clockHour = h
+            clockMinute = mi
+            timeIndex = hourToTimeIndex(h)
         }
-        // 紧凑格式：yyyyMMdd
-        if (datePart.matches(Regex("\\d{8}"))) {
-            val yy = datePart.substring(0, 4).toInt()
-            val mo = datePart.substring(4, 6).toInt()
-            val dd = datePart.substring(6, 8).toInt()
-            if (mo in 1..12) {
-                birthday = "$yy-$mo-${dd.coerceIn(1, solarDaysInMonth(yy, mo))}"
-            }
-            return
-        }
-
-        val (py, pm, pd) = parseBirthdayParts(datePart)
-        val y = py?.toIntOrNull()
-        val m = pm?.toIntOrNull() ?: 1
-        val dRaw = pd?.toIntOrNull() ?: 1
-        if (y != null) {
-            birthday = "$y-$m-${dRaw.coerceIn(1, solarDaysInMonth(y, m))}"
-        }
-        val timePart = tokens.getOrNull(1) ?: return
-        val hm = timePart.split(":")
-        val h = hm.getOrNull(0)?.trim()?.toIntOrNull()?.takeIf { it in 0..23 } ?: return
-        clockHour = h
-        timeIndex = hourToTimeIndex(h)
-        hm.getOrNull(1)?.trim()?.toIntOrNull()?.takeIf { it in 0..59 }?.let { clockMinute = it }
+        birthday = "$y-$m-$d"
+        return true
     }
+
+    var validInput by remember { mutableStateOf(true) }
+    val contrast = if (validInput && mode != InputMode.Bazi)
+        resolveDateContrast(mode, birthday, isLeapMonth, clockHour, clockMinute, timeIndex) else null
 
     Column(
         modifier = Modifier
@@ -272,7 +253,7 @@ fun AddProfileScreen(
             .background(DestinyTheme.page),
     ) {
         DestinyTopBar(
-            title = if (initial == null) AppStrings.addProfile else AppStrings.editProfile,
+            title = formTitle ?: if (initial == null) AppStrings.addProfile else AppStrings.editProfile,
             navigationIcon = { IosBackButton(onClick = onCancel) },
         )
         Column(
@@ -327,7 +308,10 @@ fun AddProfileScreen(
                 SegmentedControl(
                     options = InputMode.entries.map { it.label },
                     selectedIndex = InputMode.entries.indexOf(mode),
-                    onSelect = { mode = InputMode.entries[it] },
+                    onSelect = {
+                        mode = InputMode.entries[it]
+                        validInput = syncDateTimeText(dateText)
+                    },
                 )
                 Spacer(modifier = Modifier.height(14.dp))
                 if (mode != InputMode.Bazi) {
@@ -336,7 +320,7 @@ fun AddProfileScreen(
                         value = dateText,
                         onValueChange = {
                             dateText = it
-                            syncDateTimeText(it)
+                            validInput = syncDateTimeText(it)
                         },
                         placeholder = "YYYY-M-D HH:MM",
                         leadingIcon = FeatherIcons.Calendar,
@@ -453,6 +437,7 @@ fun AddProfileScreen(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable {
+                                        validInput = true
                                         birthday = c.solarDate
                                         timeIndex = c.timeIndex
                                         clockHour = if (c.timeIndex == 0) 0 else c.timeIndex * 2 - 1
@@ -469,18 +454,20 @@ fun AddProfileScreen(
                 }
                 // 公历/农历输入确定时间后实时展示公历 ↔ 农历对照；八字模式选定候选后自动切公历并显示
                 if (mode != InputMode.Bazi) {
-                    val contrast = resolveDateContrast(mode, birthday, isLeapMonth, clockHour, clockMinute, timeIndex)
                     if (contrast != null) {
                         DateContrastCard(contrast)
+                    } else {
+                        Text("请检查出生日期和时刻", color = DestinyTheme.accent, fontSize = 13.sp)
                     }
                 }
             }
 
             // ── 保存：全页唯一主 CTA ──
+            extraFields?.invoke()
             DestinyPrimaryButton(
-                text = if (initial == null) "保存档案" else "保存修改",
+                text = submitLabel ?: if (initial == null) "保存档案" else "保存修改",
                 modifier = Modifier.fillMaxWidth(),
-                enabled = mode != InputMode.Bazi || birthday.isNotBlank(),
+                enabled = contrast != null,
                 onClick = {
                     val now = Clock.System.now().toEpochMilliseconds()
                     val base = initial ?: Profile(
@@ -524,17 +511,35 @@ fun AddProfileScreen(
 
     // 日期时间选择弹窗：公历=日历，农历=滚轮；时辰/具体时刻=滚轮
     if (showDatePicker) {
+        val originalDate = remember { birthday }
+        val originalText = remember { dateText }
+        val originalLeap = remember { isLeapMonth }
+        val originalHour = remember { clockHour }
+        val originalMinute = remember { clockMinute }
+        fun cancelPicker() {
+            birthday = originalDate
+            dateText = originalText
+            isLeapMonth = originalLeap
+            clockHour = originalHour
+            clockMinute = originalMinute
+            showDatePicker = false
+        }
         val (py, pm, pd) = parseBirthdayParts(birthday)
         val y = py?.toIntOrNull() ?: 2000
         val m = pm?.toIntOrNull() ?: 1
         val d = pd?.toIntOrNull() ?: 1
         AlertDialog(
-            onDismissRequest = { showDatePicker = false },
+            onDismissRequest = { cancelPicker() },
             confirmButton = {
-                DestinyDialogButtonSurface(text = AppStrings.confirm, primary = true) { showDatePicker = false }
+                DestinyDialogButtonSurface(text = AppStrings.confirm, primary = true) {
+                    timeIndex = hourToTimeIndex(clockHour)
+                    applyDatePick()
+                    validInput = true
+                    showDatePicker = false
+                }
             },
             dismissButton = {
-                DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false) { showDatePicker = false }
+                DestinyDialogButtonSurface(text = AppStrings.cancel, primary = false) { cancelPicker() }
             },
             title = {
                 Text(
@@ -1035,107 +1040,6 @@ private fun glyphColor(ch: String): Color = when (ch) {
     else -> WaterBlue // 壬癸子亥
 }
 
-/** 公历日历（kizitonwose/Calendar）：点选日期，‹ › 翻月 */
-@Composable
-private fun SolarCalendarPicker(
-    y: Int,
-    m: Int,
-    d: Int,
-    onPick: (Int, Int, Int) -> Unit,
-) {
-    val scope = rememberCoroutineScope()
-    val selMonth = remember(y, m) { YearMonth(y, m) }
-    val state = rememberCalendarState(
-        startMonth = selMonth.minusMonths(1300),
-        endMonth = selMonth.plusMonths(1300),
-        firstVisibleMonth = selMonth,
-        firstDayOfWeek = DayOfWeek.MONDAY,
-    )
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.width(308.dp)) {
-            Text(
-                "‹",
-                color = DestinyTheme.accent,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { scope.launch { state.animateScrollToMonth(state.firstVisibleMonth.yearMonth.minusMonths(1)) } }
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-            )
-            Text(
-                "${state.firstVisibleMonth.yearMonth.year}年${state.firstVisibleMonth.yearMonth.month.ordinal + 1}月",
-                color = DestinyTheme.ink,
-                fontSize = 15.sp,
-                fontWeight = FontWeight.SemiBold,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                "›",
-                color = DestinyTheme.accent,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { scope.launch { state.animateScrollToMonth(state.firstVisibleMonth.yearMonth.plusMonths(1)) } }
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
-            )
-        }
-        HorizontalCalendar(
-            state = state,
-            modifier = Modifier.width(308.dp).height(240.dp),
-            dayContent = { day ->
-                val inMonth = day.position == DayPosition.MonthDate
-                val selected = inMonth && day.date.year == y && day.date.month.ordinal + 1 == m && day.date.dayOfMonth == d
-                Box(
-                    modifier = Modifier
-                        .height(34.dp)
-                        .clip(CircleShape)
-                        .background(if (selected) DestinyTheme.accent else Color.Transparent)
-                        .clickable(enabled = inMonth) {
-                            onPick(day.date.year, day.date.monthNumber, day.date.dayOfMonth)
-                        },
-                    contentAlignment = Alignment.Center,
-                ) {
-                    Text(
-                        day.date.dayOfMonth.toString(),
-                        color = when {
-                            selected -> Color.White
-                            !inMonth -> DestinyTheme.muted.copy(alpha = 0.4f)
-                            else -> DestinyTheme.ink
-                        },
-                        fontSize = 13.sp,
-                    )
-                }
-            },
-            monthHeader = { month ->
-                Row(modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp)) {
-                    month.weekDays.first().forEach { wd ->
-                        Text(
-                            dayOfWeekCn(wd.date.dayOfWeek),
-                            color = DestinyTheme.muted,
-                            fontSize = 11.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-            },
-        )
-    }
-}
-
-private fun dayOfWeekCn(d: kotlinx.datetime.DayOfWeek): String = when (d) {
-    kotlinx.datetime.DayOfWeek.MONDAY -> "一"
-    kotlinx.datetime.DayOfWeek.TUESDAY -> "二"
-    kotlinx.datetime.DayOfWeek.WEDNESDAY -> "三"
-    kotlinx.datetime.DayOfWeek.THURSDAY -> "四"
-    kotlinx.datetime.DayOfWeek.FRIDAY -> "五"
-    kotlinx.datetime.DayOfWeek.SATURDAY -> "六"
-    kotlinx.datetime.DayOfWeek.SUNDAY -> "日"
-}
-
 /** 滚轮选择列（开源时间选择器常见样式）：滑动吸附，居中项为当前值 */
 @Composable
 private fun WheelColumn(
@@ -1146,7 +1050,7 @@ private fun WheelColumn(
 ) {
     val itemHeight = if (compact) 32.dp else 34.dp
     val listState = rememberLazyListState(
-        initialFirstVisibleItemIndex = (startIndex - if (compact) 1 else 2).coerceAtLeast(0).coerceAtMost(items.size - 1),
+        initialFirstVisibleItemIndex = startIndex.coerceIn(items.indices),
     )
     // 视口垂直中点所在的项即当前值
     val centerIndex by remember {

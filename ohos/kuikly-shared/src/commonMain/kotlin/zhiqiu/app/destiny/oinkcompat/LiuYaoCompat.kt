@@ -310,7 +310,39 @@ fun Icon(
         val h = size.height
         val path = Path().apply {
             when (imageVector) {
-                "feather_list" -> {
+                "User" -> {
+                    drawCircle(stroke, w * .17f, com.tencent.kuikly.compose.ui.geometry.Offset(w * .5f, h * .30f),
+                        style = Stroke(width = w * .085f))
+                    moveTo(w * .17f, h * .89f)
+                    cubicTo(w * .17f, h * .48f, w * .83f, h * .48f, w * .83f, h * .89f)
+                }
+                "Calendar" -> {
+                    moveTo(w * .14f, h * .22f)
+                    lineTo(w * .86f, h * .22f)
+                    lineTo(w * .86f, h * .87f)
+                    lineTo(w * .14f, h * .87f)
+                    close()
+                    moveTo(w * .14f, h * .43f)
+                    lineTo(w * .86f, h * .43f)
+                    for (x in listOf(.32f, .68f)) {
+                        moveTo(w * x, h * .12f)
+                        lineTo(w * x, h * .30f)
+                    }
+                }
+                "ChevronDown" -> {
+                    moveTo(w * .22f, h * .35f)
+                    lineTo(w * .50f, h * .65f)
+                    lineTo(w * .78f, h * .35f)
+                }
+                "RefreshCw" -> {
+                    moveTo(w * .85f, h * .36f)
+                    cubicTo(w * .50f, -h * .20f, -w * .05f, h * .36f, w * .23f, h * .72f)
+                    cubicTo(w * .40f, h * .97f, w * .76f, h * .88f, w * .85f, h * .62f)
+                    moveTo(w * .85f, h * .15f)
+                    lineTo(w * .85f, h * .36f)
+                    lineTo(w * .64f, h * .36f)
+                }
+                "AlignLeft", "feather_list" -> {
                     for (row in listOf(0.28f, 0.50f, 0.72f)) {
                         moveTo(w * 0.20f, h * row)
                         lineTo(w * 0.80f, h * row)

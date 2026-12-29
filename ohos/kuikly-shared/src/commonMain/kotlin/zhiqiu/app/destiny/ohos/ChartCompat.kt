@@ -1,5 +1,6 @@
 package zhiqiu.app.destiny.oinkcompat
 
+import com.tencent.kuikly.compose.foundation.clickable
 import androidx.compose.runtime.*
 import com.tencent.kuikly.compose.foundation.ScrollState
 import com.tencent.kuikly.compose.foundation.gestures.*
@@ -33,7 +34,7 @@ fun Section(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-fun Card(contentPadding: PaddingValues, content: @Composable () -> Unit) {
+fun Card(contentPadding: PaddingValues = PaddingValues(12.dp), content: @Composable () -> Unit) {
     DestinyCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(contentPadding)) { content() } }
 }
 
@@ -69,6 +70,42 @@ fun Modifier.transformable(state: TransformableState): Modifier {
     return pointerInput(state) {
         detectTransformGestures { _, pan, zoom, rotation ->
             scope.launch { state.transform { transformBy(zoom, pan, rotation) } }
+        }
+    }
+}
+
+@Composable
+fun Calendar(year: Int, month: Int, selectedDay: Int, onSelectDay: (Int) -> Unit, onMonthChange: (Int, Int) -> Unit) {
+    val m = month.coerceIn(1, 12)
+    val y = year.coerceIn(1, 9999)
+    val days = when (m) {
+        2 -> if (y % 400 == 0 || (y % 4 == 0 && y % 100 != 0)) 29 else 28
+        4, 6, 9, 11 -> 30
+        else -> 31
+    }
+    val base = if (m < 3) y - 1 else y
+    val offset = (base + base / 4 - base / 100 + base / 400 + listOf(0,3,2,5,0,3,5,1,4,6,2,4)[m-1] + 1) % 7
+    Column {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            listOf(-12, -1, 0, 1, 12).forEach { step ->
+                val index = y * 12 + m - 1 + step
+                val label = when(step) { -12 -> "«"; -1 -> "‹"; 1 -> "›"; 12 -> "»"; else -> "${y}年${m}月" }
+                Text(label, color = DestinyTheme.accent, modifier = Modifier.clickable(enabled = step != 0 && index / 12 in 1..9999) {
+                    onMonthChange(index / 12, index % 12 + 1)
+                }.padding(8.dp))
+            }
+        }
+        for (row in -1 until (days + offset + 6) / 7) {
+            Row(Modifier.fillMaxWidth()) {
+                for (col in 0..6) {
+                    val day = row * 7 + col - offset + 1
+                    Box(Modifier.weight(1f).height(32.dp).clickable(enabled = day in 1..days) { onSelectDay(day) },
+                        contentAlignment = com.tencent.kuikly.compose.ui.Alignment.Center) {
+                        if (row < 0) Text("日一二三四五六"[col].toString(), color = DestinyTheme.muted)
+                        else if (day in 1..days) Text(day.toString(), color = if (day == selectedDay) DestinyTheme.accent else DestinyTheme.ink)
+                    }
+                }
+            }
         }
     }
 }
