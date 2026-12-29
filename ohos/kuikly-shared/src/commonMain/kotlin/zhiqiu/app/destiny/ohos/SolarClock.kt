@@ -4,7 +4,7 @@ import kotlinx.cinterop.*
 import platform.posix.*
 
 @OptIn(ExperimentalForeignApi::class)
-internal fun localSolarTime(): com.tyme.solar.SolarTime = memScoped {
+fun localSolarTime(): com.tyme.solar.SolarTime = memScoped {
     val seconds = alloc<time_tVar>()
     time(seconds.ptr)
     val local = alloc<tm>()

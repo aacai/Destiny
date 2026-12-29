@@ -17,6 +17,13 @@ import zhiqiu.app.destiny.ui.theme.DestinyTheme
 data class ChartWindow(val containerSize: IntSize)
 val LocalWindowInfo = staticCompositionLocalOf<ChartWindow> { error("Missing chart size") }
 
+private val chartOffsets = mutableStateMapOf<ScrollState, Float>()
+
+/** Kuikly ScrollState.maxValue 为 internal，animateScrollTo 无效；由兼容层统一驱动程序化滚动。 */
+fun requestChartScrollTo(state: ScrollState, value: Int) {
+    chartOffsets[state] = value.coerceAtLeast(0).toFloat()
+}
+
 @Composable
 fun Section(title: String, content: @Composable () -> Unit) {
     Column {
@@ -37,9 +44,11 @@ fun Modifier.horizontalScroll(state: ScrollState) = chartScroll(state, false)
 
 @Composable
 private fun Modifier.chartScroll(state: ScrollState, vertical: Boolean): Modifier {
-    var offset by remember(state) { mutableFloatStateOf(0f) }
+    DisposableEffect(state) { onDispose { chartOffsets.remove(state) } }
     var limit by remember(state) { mutableIntStateOf(0) }
-    val drag = rememberDraggableState { offset = (offset - it).coerceIn(0f, limit.toFloat()) }
+    val drag = rememberDraggableState { delta ->
+        chartOffsets[state] = ((chartOffsets[state] ?: 0f) - delta).coerceIn(0f, limit.toFloat())
+    }
     return clipToBounds().draggable(drag, if (vertical) Orientation.Vertical else Orientation.Horizontal,
         enabled = limit > 0).layout { measurable, bounds ->
         val child = measurable.measure(if (vertical) bounds.copy(maxHeight = Constraints.Infinity)
@@ -48,7 +57,7 @@ private fun Modifier.chartScroll(state: ScrollState, vertical: Boolean): Modifie
         val h = minOf(bounds.maxHeight, child.height)
         limit = if (vertical) child.height - h else child.width - w
         layout(w, h) {
-            val shift = -offset.toInt().coerceAtMost(limit)
+            val shift = -(chartOffsets[state] ?: 0f).toInt().coerceAtMost(limit)
             child.place(if (vertical) 0 else shift, if (vertical) shift else 0)
         }
     }

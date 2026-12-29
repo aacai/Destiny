@@ -40,7 +40,16 @@ internal class DestinyHomePager : ComposePage() {
         }
         Box(Modifier.fillMaxSize()) {
             if (archive) {
-                records.Content(archiveScroll) { openDestinyPage("destiny_bazi", JSONObject().put("record", it.toString())) }
+                records.Content(archiveScroll) { rec ->
+                    val page = when (rec.optString("caseType")) {
+                        "liuyao" -> "destiny_liuyao_view"
+                        "meihua" -> "destiny_meihua_view"
+                        "xiaoliuren" -> "destiny_xlr_view"
+                        "qimen" -> "destiny_qimen_view"
+                        else -> "destiny_bazi"
+                    }
+                    openDestinyPage(page, JSONObject().put("record", rec.toString()))
+                }
             } else {
                 FeatureContent(
                     sections = listOf(

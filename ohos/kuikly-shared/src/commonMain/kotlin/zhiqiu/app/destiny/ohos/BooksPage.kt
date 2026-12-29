@@ -1,61 +1,38 @@
 package zhiqiu.app.destiny.ohos
 
-import androidx.compose.runtime.*
-import com.tencent.kuikly.compose.foundation.clickable
-import com.tencent.kuikly.compose.foundation.layout.*
-import com.tencent.kuikly.compose.foundation.lazy.LazyColumn
-import com.tencent.kuikly.compose.foundation.lazy.rememberLazyListState
-import com.tencent.kuikly.compose.material3.Text
-import com.tencent.kuikly.compose.ui.Modifier
-import com.tencent.kuikly.compose.ui.unit.dp
-import com.tencent.kuikly.compose.ui.unit.sp
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import com.tencent.kuikly.core.annotations.Page
-import zhiqiu.app.destiny.ui.books.Book
-import zhiqiu.app.destiny.ui.books.BookCatalog
-import zhiqiu.app.destiny.ui.components.DestinyCard
-import zhiqiu.app.destiny.ui.theme.DestinyTheme
+import com.tencent.kuikly.core.module.RouterModule
+import com.tencent.kuikly.core.module.SharedPreferencesModule
+import zhiqiu.app.destiny.ui.books.BookshelfScreen
+import zhiqiu.app.destiny.ui.books.ReaderScreen
+import zhiqiu.app.destiny.ui.books.ReaderStore
 
+/** 古籍书架与阅读器：直接复用主工程 BookshelfScreen / ReaderScreen。 */
 @Page("destiny_books")
 internal class BooksPage : ComposePage() {
     @Composable
     override fun Screen() {
-        var opened by remember { mutableStateOf<Book?>(null) }
-        var error by remember { mutableStateOf("") }
-        val shelf = rememberLazyListState()
-        val book = opened
-        Header(book?.meta?.title ?: "古籍书架") {
-            if (book != null) Action("书架") { opened = null }
-        }
-        if (book == null) {
-            LazyColumn(state = shelf, contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                if (error.isNotEmpty()) item { Text(error, color = DestinyTheme.ink) }
-                BookCatalog.catalog.forEach { meta ->
-                    item(key = meta.id) {
-                        DestinyCard(Modifier.fillMaxWidth().clickable {
-                            val text = bookText(meta.id)
-                            opened = text.takeIf { it.isNotBlank() }?.let { BookCatalog.parse(meta, it) }
-                            error = if (opened == null) "无法打开《${meta.title}》" else ""
-                        }) {
-                            Row(Modifier.padding(16.dp)) {
-                                Text(meta.title, Modifier.weight(1f), color = DestinyTheme.ink, fontSize = 17.sp)
-                                Text(meta.category, color = DestinyTheme.muted, fontSize = 14.sp)
-                            }
-                        }
-                    }
-                }
-            }
+        val sp = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
+        val store = remember(sp) { ReaderStore(sp) }
+        var openedBook by remember { mutableStateOf<String?>(null) }
+        val bookId = openedBook
+        if (bookId != null) {
+            ReaderScreen(
+                bookId = bookId,
+                readerStore = store,
+                onBack = { openedBook = null },
+            )
         } else {
-            LazyColumn(contentPadding = PaddingValues(20.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                book.sections.forEach { section ->
-                    if (section.title.isNotBlank()) item {
-                        Text(section.title, color = DestinyTheme.accent, fontSize = 20.sp)
-                    }
-                    items(section.paragraphs.size) { i ->
-                        Text(section.paragraphs[i], color = DestinyTheme.ink, fontSize = 17.sp, lineHeight = 30.sp)
-                    }
-                }
-            }
+            BookshelfScreen(
+                onBack = { acquireModule<RouterModule>(RouterModule.MODULE_NAME).closePage() },
+                onOpen = { openedBook = it },
+                readerStore = store,
+            )
         }
     }
 }

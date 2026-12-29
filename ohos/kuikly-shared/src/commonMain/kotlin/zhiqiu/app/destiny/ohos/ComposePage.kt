@@ -43,14 +43,22 @@ internal abstract class ComposePage : ComposeContainer() {
 
     override fun pageDidAppear() {
         super.pageDidAppear()
-        dark = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
-            .getString("dark_mode") == "1"
+        val sp = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
+        dark = sp.getString(zhiqiu.app.destiny.ui.theme.DestinyColorMode.PrefKey) == "Dark" ||
+            sp.getString("dark_mode") == "1"
+    }
+
+    protected fun applyColorMode(mode: zhiqiu.app.destiny.ui.theme.DestinyColorMode) {
+        dark = mode == zhiqiu.app.destiny.ui.theme.DestinyColorMode.Dark
+        val sp = acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
+        sp.setString(zhiqiu.app.destiny.ui.theme.DestinyColorMode.PrefKey,
+            if (dark) "Dark" else "Light")
+        sp.setString("dark_mode", if (dark) "1" else "0")
     }
 
     protected fun toggleTheme() {
-        dark = !dark
-        acquireModule<SharedPreferencesModule>(SharedPreferencesModule.MODULE_NAME)
-            .setString("dark_mode", if (dark) "1" else "0")
+        applyColorMode(if (dark) zhiqiu.app.destiny.ui.theme.DestinyColorMode.Light
+        else zhiqiu.app.destiny.ui.theme.DestinyColorMode.Dark)
     }
 
     @Composable

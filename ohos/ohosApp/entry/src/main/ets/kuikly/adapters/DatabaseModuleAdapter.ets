@@ -172,7 +172,7 @@ export class DatabaseModuleAdapter extends KuiklyRenderBaseModule {
   ): void {
     const p = JSON.parse(raw) as ProfileRecord;
     const now = Date.now();
-    const id = updateOnly ? p.id : util.generateRandomUUID();
+    const id = (updateOnly || (p.id && p.id.length > 0)) ? p.id : util.generateRandomUUID();
     const bucket: relationalStore.ValuesBucket = {
       id: id,
       name: p.name,
@@ -191,6 +191,7 @@ export class DatabaseModuleAdapter extends KuiklyRenderBaseModule {
       qizhengPanZhi: p.qizhengPanZhi ?? '',
       note: p.note ?? '',
       caseType: p.caseType ?? 'bazi',
+      payload: p.payload ?? '',
       groupName: p.groupName ?? '默认',
       updatedAt: now,
     };
